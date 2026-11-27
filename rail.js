@@ -53,24 +53,40 @@ document.querySelector("#close-dialog").onclick=()=>modal.close();
 modal.addEventListener("click",e=>{if(e.target===modal)modal.close()});
 
 let sound=null;
+let startingSound=false;
+let storyVisible=false,filmVisible=false,phoneProgress=0,filmTime=0;
 function makeAmbience(){
-  const ctx=new AudioContext();
+  const Context=window.AudioContext||window.webkitAudioContext;
+  if(navigator.audioSession){
+    try{navigator.audioSession.type="playback"}catch{}
+  }
+  const ctx=new Context();
   const master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
   const noise=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate);
+  const track=ctx.createBuffer(1,noise.length,ctx.sampleRate);
   const samples=noise.getChannelData(0);
+  const rail=track.getChannelData(0);
   let last=0;
   for(let i=0;i<samples.length;i++){
-    last=last*.94+(Math.random()-.5)*.13;
-    const beat=i/ctx.sampleRate;
-    samples[i]=last*(.4+1.1*Math.pow(Math.max(0,Math.cos(beat*Math.PI*4)),12));
+    const white=Math.random()*2-1;
+    last=last*.94+white*.13;
+    samples[i]=.67*white+.33*last;
+    const phase=(i/ctx.sampleRate)%1;
+    const sinceJoint=phase<.18?phase:phase-.18;
+    const impact=Math.exp(-sinceJoint*32)*(phase<.18?1:.70);
+    const ring=Math.sin(2*Math.PI*238*sinceJoint)+.45*Math.sin(2*Math.PI*713*sinceJoint);
+    rail[i]=last*.72+white*.035+impact*(.28*ring+.17*white);
   }
-  const wheels=ctx.createBufferSource();wheels.buffer=noise;wheels.loop=true;
+  const wheels=ctx.createBufferSource();wheels.buffer=track;wheels.loop=true;
   const filter=ctx.createBiquadFilter();filter.type="lowpass";filter.frequency.value=1400;wheels.connect(filter);filter.connect(master);wheels.start();
-  const hum=ctx.createOscillator(),level=ctx.createGain();hum.frequency.value=53;level.gain.value=.07;hum.connect(level);level.connect(master);hum.start();
+  const hum=ctx.createOscillator(),level=ctx.createGain();hum.type="triangle";hum.frequency.value=108;level.gain.value=.12;hum.connect(level);level.connect(master);hum.start();
+  const rain=ctx.createBufferSource(),rainFilter=ctx.createBiquadFilter(),rainGain=ctx.createGain();
+  rain.buffer=noise;rain.loop=true;rainFilter.type="bandpass";rainFilter.frequency.value=2100;rainFilter.Q.value=.7;
+  rainGain.gain.value=0;rain.connect(rainFilter);rainFilter.connect(rainGain);rainGain.connect(master);rain.start();
   const effects=ctx.createGain();
   effects.gain.value=0;
   effects.connect(ctx.destination);
-  return {ctx,master,filter,hum,effects,noise,enabled:false};
+  return {ctx,master,filter,hum,effects,noise,rainGain,enabled:false,mix:new Map()};
 }
 function setSound(on){
   sound.enabled=on;
@@ -81,8 +97,17 @@ function setSound(on){
   updateScene();
 }
 async function toggleSound(){
-  try{sound??=makeAmbience();await sound.ctx.resume();setSound(!sound.enabled);}
-  catch{for(const button of [audioButton,filmAudio]){button.querySelector("span").textContent="无法播放环境音";button.disabled=true}}
+  if(startingSound)return;
+  if(sound?.enabled && sound.ctx.state==="running"){setSound(false);return}
+  startingSound=true;
+  try{
+    sound??=makeAmbience();
+    await sound.ctx.resume();
+    setSound(true);
+  }catch{
+    if(sound)setSound(false);
+    for(const button of [audioButton,filmAudio])button.querySelector("span").textContent="重试开启声音";
+  }finally{startingSound=false}
 }
 audioButton.onclick=toggleSound;
 filmAudio.onclick=toggleSound;
@@ -102,38 +127,56 @@ const filmCues=[
   [17.51,"metal",.26,.19], [18.69,"cloth",.53,.47],
   [19.65,"metal",.65,.35], [20.8,"metal",.62,.19], [22.1,"metal",.59,.10],
   [42.45,"cloth",.77,.20], [45.42,"cloth",.72,.27], [46.26,"step",.18,.31], [46.41,"cloth",.42,.20]
-].map(([time,...cue])=>[time/41,...cue]);
+];
 function foley(kind,pan,level){
   const {ctx,effects,noise}=sound;
   const t=ctx.currentTime;
   const tonal=kind==="ring"||kind==="metal"||kind==="step";
   const src=tonal?ctx.createOscillator():ctx.createBufferSource();
-  const filter=ctx.createBiquadFilter(),gain=ctx.createGain(),ear=ctx.createStereoPanner();
+  const filter=ctx.createBiquadFilter(),gain=ctx.createGain(),ear=ctx.createStereoPanner?.()||ctx.createGain();
   const duration={ring:.38,door:.73,step:.22,metal:.65,creak:.9,water:.16,cloth:.54}[kind];
   if(tonal){
-    const pitch={ring:661,metal:1260,step:91}[kind];
-    src.type=kind==="ring"?"triangle":"sine";
+    const pitch={ring:661,metal:1260,step:155}[kind];
+    src.type=kind==="metal"?"sine":"triangle";
     src.frequency.setValueAtTime(pitch,t);
-    src.frequency.exponentialRampToValueAtTime(kind==="step"?39:pitch*.96,t+duration);
+    src.frequency.exponentialRampToValueAtTime(kind==="step"?68:pitch*.96,t+duration);
   }else{src.buffer=noise;src.loop=true;}
   filter.type=tonal?"lowpass":"bandpass";
-  filter.frequency.setValueAtTime({ring:1400,metal:2300,step:260,door:440,creak:920,water:1800,cloth:1150}[kind],t);
+  filter.frequency.setValueAtTime({ring:1400,metal:2300,step:750,door:580,creak:920,water:1800,cloth:1450}[kind],t);
   if(!tonal) filter.frequency.exponentialRampToValueAtTime(kind==="water"?520:170,t+duration);
-  const peak=level*(tonal?.38:2.5);
+  const peak=level*(tonal ? .78 : 2.1);
   gain.gain.setValueAtTime(.0001,t);
   gain.gain.exponentialRampToValueAtTime(peak,t+(kind==="cloth" ? .15 : .024));
   gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
-  ear.pan.value=pan;src.connect(filter);filter.connect(gain);gain.connect(ear);ear.connect(effects);
+  if(ear.pan)ear.pan.value=pan;
+  src.connect(filter);filter.connect(gain);gain.connect(ear);ear.connect(effects);
   src.onended=()=>[src,filter,gain,ear].forEach(node=>node.disconnect());
   src.start(t);src.stop(t+duration+.02);
 }
-function playCrossing(cues,previous,current){
-  if(previous===null || current<=previous || current-previous>.13)return;
+function playCrossing(cues,previous,current,maxStep=.13){
+  if(previous===null || current<=previous || current-previous>maxStep)return;
   const hit=cues.filter(([at])=>at>previous && at<=current).at(-1);
   if(hit)foley(hit[1],hit[2],hit[3]);
 }
 let previousPhone=null,previousFilm=null;
+function mixAudio(){
+  if(!sound)return false;
+  const audible=sound.enabled && !document.hidden && storyVisible && !(filmVisible && filmTime>=47.48);
+  const amount=filmVisible ? .69-.24*ramp(filmTime,24,33) : .64-.12*phoneProgress;
+  function target(param,value,seconds){
+    if(sound.mix.get(param)===value)return;
+    sound.mix.set(param,value);
+    param.setTargetAtTime(value,sound.ctx.currentTime,seconds);
+  }
+  target(sound.master.gain,audible?amount:0,audible ? .12 : .012);
+  target(sound.effects.gain,audible?1:0,.012);
+  target(sound.rainGain.gain,filmVisible ? .27*ramp(filmTime,26.8,29) : 0,.25);
+  target(sound.filter.frequency,filmVisible?1650-520*ramp(filmTime,24,30):1500,.18);
+  target(sound.hum.frequency,filmVisible?98:108,.20);
+  return audible;
+}
 const seekReel=createRailReel(canvas,t=>{
+  filmTime=t;
   const stage=t<4.6?0:t<11.8?1:2;
   const silent=t>=24;
   screen.classList.toggle("silent",silent);
@@ -146,8 +189,8 @@ const seekReel=createRailReel(canvas,t=>{
   cars.forEach((car,i)=>car.classList.toggle("lit",i===stage));
   const description=t<4.6?"远处门后的身影":t<11.35?"一只手握住门沿，将连接门慢慢推开":t<14.1?"黑色制服的人跨过门槛，从椅背后一步步走近":t<16.39?"皮鞋落进过道里的浅水，后脚跟随即离地":t<19.48?"手指压住椅背扶手，湿外套从镜头前擦过":t<26.8?"吊环还在摆动，前方的车厢渐渐暗下去":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
   if(canvas.getAttribute("aria-label")!==description)canvas.setAttribute("aria-label",description);
-  if(sound?.enabled && !document.hidden)playCrossing(filmCues,previousFilm,t/41);
-  previousFilm=t/41;
+  if(mixAudio() && filmVisible)playCrossing(filmCues,previousFilm,t,.42);
+  previousFilm=t;
 });
 let scheduled=false;
 function updateScene(){
@@ -159,18 +202,11 @@ function updateScene(){
     el.setAttribute("aria-hidden",String(i!==Math.round(phonePosition)));
   });
   const rect=film.getBoundingClientRect();
-  seekReel(p,rect.top<innerHeight && rect.bottom>0,reduceMotion.matches);
-  if(sound){
-    const t=sound.ctx.currentTime;
-    const inStory=document.querySelector("#guide").getBoundingClientRect().top<innerHeight && film.getBoundingClientRect().bottom>0;
-    const audible=sound.enabled && !document.hidden && inStory;
-    const volume=audible ? .35*(1-ramp(ph,0,.75))+.14*ramp(p,.36,.82)*(1-ramp(p,.87,1)) : 0;
-    sound.master.gain.setTargetAtTime(volume,t,.45);
-    sound.effects.gain.setTargetAtTime(audible?1:0,t,.03);
-    sound.hum.frequency.setTargetAtTime(53-21*ramp(p,.3,.93),t,.4);
-    sound.filter.frequency.setTargetAtTime(1400-1030*ramp(ph,0,1),t,.4);
-    if(audible)playCrossing(phoneCues,previousPhone,ph);
-  }
+  filmVisible=rect.top<innerHeight && rect.bottom>0;
+  storyVisible=document.querySelector("#guide").getBoundingClientRect().top<innerHeight && rect.bottom>0;
+  phoneProgress=ph;
+  seekReel(p,filmVisible,reduceMotion.matches);
+  if(mixAudio() && !filmVisible)playCrossing(phoneCues,previousPhone,ph);
   previousPhone=ph;
 }
 function queueScene(){if(!scheduled){scheduled=true;requestAnimationFrame(updateScene)}}
