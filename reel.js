@@ -11,6 +11,12 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
   const stops = RAIL_CHAPTER_ENDS;
   const plates = {}, parts = {};
   const requests=new Map();
+  const impacts=[
+    {at:14.94, length:.38, side:-.004, lift:.009},
+    {at:16.02, length:.36, side:.006, lift:.012},
+    {at:18.69, length:.41, side:.012, lift:.009},
+    {at:46.26, length:.50, side:-.030, lift:.024}
+  ];
   const saveData=navigator.connection?.saveData===true;
   let visible=false, reduced=false, raf=0;
   let target=0, time=0, lastFrame=0;
@@ -175,6 +181,24 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     ctx.drawImage(tunnelLayer.canvas,172,0);
     ctx.restore();
   }
+  // Move the image inside its frame without shifting the sticky screen or its controls.
+  function positionCamera(t, ratio, viewW, viewH, framing){
+    const impact=!reduced && impacts.find(({at,length})=>t>at && t<at+length);
+    let x=0,y=0;
+    if(impact){
+      const phase=(t-impact.at)/impact.length;
+      const decay=(1-phase)**2;
+      const size=Math.min(viewW,viewH);
+      x=size*impact.side*Math.sin(phase*Math.PI*2.6)*decay;
+      y=size*impact.lift*Math.sin(phase*Math.PI*3.1)*decay;
+    }
+    // Keep the visible frame covered even when the source exactly fits one axis.
+    const overscan=Math.max(Math.abs(x)/viewW,Math.abs(y)/viewH);
+    const scale=1+2*overscan;
+    ctx.setTransform(ratio*scale,0,0,ratio*scale,
+      (viewW-width*ratio)*framing*scale-viewW*overscan+x,
+      (viewH-height*ratio)*.46*scale-viewH*overscan+y);
+  }
   function draw(t){
     if(!ctx)return false;
     const clip=t>=windowFilm.start?windowFilm:approach.active(t)?approach:threshold.active(t)?threshold:null;
@@ -187,7 +211,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     const atDoor=t>=threshold.start && t<approach.start;
     const insertFocus=atDoor ? .14 : t>=14.10 && t<16.39 ? .14 : t>=16.39 && t<19.48 ? .08 : 0;
     const framing=.50+insertFocus+.15*ease(t,26.6,27.15)+.055*ease(t,40.0,41.9)-.16*ease(t,43.5,45.1);
-    ctx.setTransform(ratio,0,0,ratio,(viewW-width*ratio)*framing,(viewH-height*ratio)*.46);
+    positionCamera(t,ratio,viewW,viewH,framing);
     ctx.fillStyle="#080d0c";ctx.fillRect(0,0,width,height);
     for(const clip of clips)if(!clip.active(t))clip.pause();
     if(t<4.65 && plates.carriage){
