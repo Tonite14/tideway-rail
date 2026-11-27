@@ -5,6 +5,9 @@ const audioButton = document.querySelector("#audio");
 const filmAudio = document.querySelector("#film-audio");
 const phone = document.querySelector("#intercom");
 const phoneBeats = [...phone.querySelectorAll(".beat")];
+const phoneStops = [0, .31, .60, .92];
+const firstRing = .24;
+const phoneCuts = [firstRing, .46, .76];
 const cars = [...film.querySelectorAll(".consist span")];
 const feedLabel = document.querySelector("#feed-label");
 const screen = film.querySelector(".screen");
@@ -54,7 +57,7 @@ modal.addEventListener("click",e=>{if(e.target===modal)modal.close()});
 
 let sound=null;
 let startingSound=false;
-let storyVisible=false,filmVisible=false,phoneProgress=0,filmTime=0;
+let storyVisible=false,filmVisible=false,phoneProgress=0,phoneApproach=0,filmTime=0;
 function makeAmbience(){
   const Context=window.AudioContext||window.webkitAudioContext;
   if(navigator.audioSession){
@@ -122,7 +125,7 @@ function progress(section){
 }
 // Position runs from 0 to 1 within each reel. Trigger sounds only on an actual
 // forward crossing; returning to a tab or dragging the scrollbar never plays a backlog.
-const phoneCues=[[.06,"ring",-.7,.23],[.095,"ring",-.7,.23],[.39,"door",-.65,.28],[.49,"door",-.25,.38],[.75,"ring",-.65,.23],[.80,"ring",.10,.34]];
+const phoneCues=[[.54,"door",-.65,.28],[.62,"door",-.25,.38],[.81,"ring",-.65,.23],[.87,"ring",.10,.34]];
 const filmCues=[
   [4.84,"metal",-.70,.12], [5.72,"door",-.68,.32], [8.45,"creak",-.62,.25],
   [12.38,"step",-.52,.27], [13.58,"step",-.33,.31],
@@ -132,9 +135,9 @@ const filmCues=[
   [42.45,"cloth",.77,.20], [45.42,"cloth",.72,.27], [45.91,"fiber",.72,.18],
   [46.26,"step",.18,.31], [46.41,"scuff",.42,.32]
 ];
-function foley(kind,pan,level){
+function foley(kind,pan,level,delay=0){
   const {ctx,effects,noise}=sound;
-  const t=ctx.currentTime;
+  const t=ctx.currentTime+delay;
   const tonal=kind==="ring"||kind==="metal"||kind==="step";
   const src=tonal?ctx.createOscillator():ctx.createBufferSource();
   const filter=ctx.createBiquadFilter(),gain=ctx.createGain(),ear=ctx.createStereoPanner?.()||ctx.createGain();
@@ -178,7 +181,8 @@ let previousPhone=null,previousFilm=null;
 function mixAudio(){
   if(!sound)return false;
   const audible=sound.enabled && !document.hidden && storyVisible && !(filmVisible && filmTime>=47.48);
-  const amount=filmVisible ? .69-.24*ramp(filmTime,24,33) : .64-.12*phoneProgress;
+  const listening=phoneApproach*(1-ramp(phoneProgress,.12,.42));
+  const amount=filmVisible ? .69-.24*ramp(filmTime,24,33) : .64-.12*phoneProgress-.24*listening;
   function target(param,value,seconds){
     if(sound.mix.get(param)===value)return;
     sound.mix.set(param,value);
@@ -186,8 +190,8 @@ function mixAudio(){
   }
   target(sound.master.gain,audible?amount:0,audible ? .12 : .012);
   target(sound.effects.gain,audible?1:0,.012);
-  target(sound.rainGain.gain,filmVisible ? .27*ramp(filmTime,26.8,29) : 0,.25);
-  target(sound.filter.frequency,filmVisible?1650-520*ramp(filmTime,24,30):1500,.18);
+  target(sound.rainGain.gain,filmVisible ? .27*ramp(filmTime,26.8,29) : .17*phoneApproach,.25);
+  target(sound.filter.frequency,filmVisible?1650-520*ramp(filmTime,24,30):1500-600*listening,.18);
   target(sound.hum.frequency,filmVisible?98:108,.20);
   return audible;
 }
@@ -221,23 +225,29 @@ const harborSequence=harborView.parentElement;
 function updateHarborView(){
   const box=harborSequence.getBoundingClientRect();
   const h=harborView.clientHeight;
-  if(!h || box.top>=innerHeight || box.bottom<=0)return;
+  if(!h || box.top>=innerHeight || box.bottom<=0)return 0;
   const distance=-box.top/h;
   const pullback=ramp(distance,-.1,1.0);
-  const receiver=ramp(-phone.getBoundingClientRect().top/h+1,.04,.94);
+  const approach=1-phone.getBoundingClientRect().top/h;
+  const receiver=ramp(approach,.02,.96);
   harborView.style.setProperty("--entry",ramp(-distance,0,1));
   harborView.style.setProperty("--window-scale",reduceMotion.matches?1:1.42-.42*pullback);
   harborView.style.setProperty("--receiver",receiver);
+  harborView.style.setProperty("--receiver-scale",reduceMotion.matches?1:1+.065*ramp(approach,.56,1.4));
+  return receiver;
 }
 let scheduled=false;
 function updateScene(){
   scheduled=false;
-  updateHarborView();
+  phoneApproach=updateHarborView();
   const ph=progress(phone),p=progress(film);
-  const phonePosition=clamp((ph-.07)/.86)*2;
   phoneBeats.forEach((el,i)=>{
-    el.style.opacity=1-ramp(Math.abs(phonePosition-i),.27,.49);
-    el.setAttribute("aria-hidden",String(i!==Math.round(phonePosition)));
+    const arrival=phoneCuts[i-1],departure=phoneCuts[i];
+    const fadeIn=arrival===undefined?1:ramp(ph,arrival-.047,arrival+.047);
+    const fadeOut=departure===undefined?1:1-ramp(ph,departure-.047,departure+.047);
+    const opacity=fadeIn*fadeOut;
+    el.style.opacity=opacity;
+    el.setAttribute("aria-hidden",String(opacity<.5));
   });
   const rect=film.getBoundingClientRect();
   if(rect.top>=innerHeight){
@@ -248,7 +258,13 @@ function updateScene(){
   storyVisible=document.querySelector("#guide").getBoundingClientRect().top<innerHeight && rect.bottom>0;
   phoneProgress=ph;
   seekReel(filmScroll.progressForPlayback(p),filmVisible,reduceMotion.matches,filmScroll.consumeChapterLink());
-  if(mixAudio() && !filmVisible)playCrossing(phoneCues,previousPhone,ph);
+  if(mixAudio() && !filmVisible){
+    if(previousPhone!==null && previousPhone<firstRing && ph>=firstRing && ph<.45){
+      foley("ring",-.7,.19);
+      foley("ring",-.7,.22,.31);
+    }
+    playCrossing(phoneCues,previousPhone,ph);
+  }
   previousPhone=ph;
 }
 function queueScene(){if(!scheduled){scheduled=true;requestAnimationFrame(updateScene)}}
@@ -285,9 +301,9 @@ const crossing=document.querySelector("#crossing"), quay=document.querySelector(
 bindSceneTap(document.querySelector(".return-view"),"继续前往白岬道口",()=>showScene(crossing));
 bindSceneTap(crossing,"继续前往港边站台",()=>showScene(quay));
 bindSceneTap(quay,"继续前往到站显示",()=>showScene(delayBoard));
-bindSceneTap(delayBoard,"继续前往车内通话",()=>showScene(phone));
+bindSceneTap(delayBoard,"往车窗边看",()=>showScene(phone));
 bindSceneTap(phone.firstElementChild,"继续通话",()=>{
-  const next=[.5,.92].find(mark=>progress(phone)<mark-.03);
+  const next=phoneStops.slice(1).find(mark=>progress(phone)<mark-.03);
   if(next===undefined){showScene(film);return}
   const rect=phone.getBoundingClientRect();
   const top=scrollY+rect.top+next*(rect.height-phone.firstElementChild.clientHeight);

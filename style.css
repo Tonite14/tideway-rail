@@ -188,7 +188,7 @@ dialog{color:var(--ink);border:1px solid #698272;border-radius:6px;background:va
     linear-gradient(0deg,#07100ec4,transparent 42%);
 }
 .receiver-view { opacity:var(--receiver);background:#0a100f }
-.receiver-view img { object-position:62% center;filter:brightness(.84) }
+.receiver-view img { object-position:62% center;filter:brightness(.84);transform:scale(var(--receiver-scale,1));transform-origin:63% 42% }
 .harbor-entry { background:#344846;opacity:var(--entry) }
 .harbor-sequence .quay,.harbor-sequence .delay {
   position:relative;display:grid;align-content:end;padding:0 0 clamp(85px,12svh,145px);
@@ -207,7 +207,7 @@ dialog{color:var(--ink);border:1px solid #698272;border-radius:6px;background:va
 .delay h2 { font-size:clamp(22px,2vw,32px);font-weight:500 }
 .delay .board-sub { margin:12px 0 0;padding-top:9px;border-top:1px solid #d8d2b62e;font-size:13px }
 .arrival-note { margin-top:17px;line-height:1.8;text-shadow:0 1px 8px #020706 }
-.harbor-sequence .intercom { background:transparent }
+.harbor-sequence .intercom { height:306svh;background:transparent }
 @media(max-width:700px){
   .postcards { grid-template-columns:1fr 1fr;grid-template-rows:clamp(250px,69vw,395px) auto;gap:7px }
   .postcards .card { padding:14px 11px;min-height:clamp(170px,42vw,248px) }
@@ -223,4 +223,4 @@ dialog{color:var(--ink);border:1px solid #698272;border-radius:6px;background:va
   .delay-board { padding:15px 19px;min-width:210px }
   .arrival-note { font-size:14px }
 }
-@media(prefers-reduced-motion:reduce){.harbor-window { transform:none }}
+@media(prefers-reduced-motion:reduce){.harbor-window,.receiver-view img { transform:none }}
