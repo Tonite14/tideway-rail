@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5eb"><title>潮汐铁道 Tideway Rail｜海岸观光专线</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23193e3b'/%3E%3Cpath d='M7 25h26M7 30h26M11 20a9 9 0 0 1 18 0Z' fill='%23f7e8be' stroke='%23f7e8be' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/coast.webp" as="image"><link rel="stylesheet" href="style.css?v=drag"><script defer src="reel.js?v=drag"></script><script defer src="rail.js?v=drag"></script>
+</head>
+<body id="top">
+  <svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg"><defs>
+    <symbol id="brand" viewBox="0 0 58 44"><circle cx="28" cy="16" r="11" fill="currentColor"/><path d="M1 20h12l6 5h25l-6 4H16zm4 9h8l5 5h17l-5 4H15zm35-10h16l-7 5H34z" fill="currentColor"/><path d="M0 14h14M3 10h12" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="ticket" viewBox="0 0 24 24"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM15 7v2m0 2v2m0 2v2"/></symbol>
+    <symbol id="train" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="15" rx="4"/><path d="M5 11h14M12 4v7M8 15h1m6 0h1M8 18l-3 4m11-4 3 4M7 20h10"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="route" viewBox="0 0 24 24"><circle cx="5" cy="16" r="2"/><circle cx="19" cy="7" r="2"/><path d="M5 14v-3a4 4 0 0 1 4-4h1a3 3 0 0 1 3 3v3a3 3 0 0 0 6 0V9"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
+  </defs></svg>
+  <header class="mast"><div class="bar wrap">
+    <a href="#top" class="wordmark" aria-label="潮汐铁道首页"><svg><use href="#brand"/></svg><span><b>潮汐铁道</b><small>TIDEWAY RAIL</small></span></a>
+    <nav aria-label="主导航"><a href="#stops">沿线风景</a><button data-dialog="schedule">列车时刻</button><a href="#guide">乘车指南</a></nav>
+    <button class="ticket-button" data-dialog="ticket"><svg class="icon"><use href="#ticket"/></svg>领取车票</button>
+  </div></header>
+  <main>
+    <section class="hero" aria-labelledby="headline">
+      <img class="hero-art" src="assets/coast.webp" alt="橘红色复古列车沿碧蓝海岸驶来，远处是层叠的青色海岬">
+      <div class="hero-inner wrap"><div class="hero-copy">
+        <p class="kicker hero-kicker"><span></span> COASTAL EXCURSIONS</p>
+        <h1 id="headline">下一站，<br>去看海<span>。</span></h1>
+        <p class="hero-description">坐上慢行列车，把一天交给海岸线。</p>
+        <a class="journey" href="#stops"><svg class="icon"><use href="#train"/></svg>探索沿线风景</a>
+      </div></div>
+      <div class="print-label" aria-hidden="true">TIDEWAY RAILWAY CO. <i></i> COASTAL SERIES</div>
+    </section>
+    <div class="rail-info"><div class="wrap info-inner"><span><svg class="icon"><use href="#route"/></svg>海岸观光线</span><i></i><span><svg class="icon"><use href="#clock"/></svg>全程 42 分钟</span><i></i><span><svg class="icon"><use href="#train"/></svg>每日 3 班</span><span class="operation"><em></em>正常运行</span></div></div>
+    <section class="stops wrap" id="stops">
+      <div class="section-head"><div><p class="kicker"><span></span> ALONG THE LINE</p><h2>沿线风景</h2></div><p class="section-note">一张车票，三处值得停留的风景。</p></div>
+      <div class="postcards">
+        <button class="card" data-stop="0"><div class="art"><img src="assets/station.webp" alt="阳光下的木造车站"><span class="station-tag">TW · 01</span></div><div class="card-title"><div><small>SHIOSAKI</small><h3>汐崎站</h3></div><span class="plus">＋</span></div><p>木站房的屋檐下，等一阵带盐味的风。</p></button>
+        <button class="card" data-stop="1"><div class="art"><img src="assets/lighthouse.webp" alt="绿色海岬上的白色灯塔"><span class="station-tag">TW · 02</span></div><div class="card-title"><div><small>SHIRAMISAKI</small><h3>白岬灯塔</h3></div><span class="plus">＋</span></div><p>沿着海崖步道，走到白色灯塔的影子里。</p></button>
+        <button class="card" data-stop="2"><div class="art"><img src="assets/harbor.webp" alt="夕阳下静谧的渔港"><span class="station-tag">TW · 03</span></div><div class="card-title"><div><small>YUNAGI</small><h3>夕凪港</h3></div><span class="plus">＋</span></div><p>在最后一班渡船靠岸前，看海面慢慢变红。</p></button>
+      </div>
+    </section>
+    <section id="guide" class="guide"><div class="wrap guide-grid"><div class="guide-art"><img src="assets/lighthouse.webp" loading="lazy" alt="白岬灯塔观景窗"><div>白岬灯塔 · 左侧车窗</div></div>
+      <div class="guide-copy"><p class="kicker"><span></span> ON BOARD</p><h2>请坐在靠海的一侧。</h2><p>从汐崎出发，面向行车方向的左手边就是大海。经过灯塔时，列车会放慢速度，给每一位旅客留出拍照的时间。</p><div class="announcement"><small>车内广播　16:42</small><p>“各位旅客，左侧即将经过白岬灯塔。”</p></div><button id="audio" class="outline-btn" aria-pressed="false"><svg class="icon"><use href="#sound"/></svg><span>开启车厢环境音</span></button></div></div></section>
+    <section class="return-view"><div class="wrap return-grid"><div><p class="kicker"><span></span> FROM YOUR WINDOW</p><p class="mono mist-time">16:42</p><h2>还是左边。</h2><p>刚才拍下的灯塔，又从左侧的窗框里经过。<br>这段铁路沿海岸直行，沿途没有环线。</p><p class="faded-line">“各位旅客，左侧即将经过白岬灯塔。”</p></div><figure><img src="assets/lighthouse.webp" alt="天色阴沉，同一座灯塔再次经过车窗" loading="lazy"><figcaption>白岬灯塔 · 左侧车窗</figcaption></figure></div></section>
+    <section class="delay"><div class="delay-board"><p class="kicker"><span></span> 车内到站显示</p><div class="board-time mono">16<span>:</span>42</div><h2>本站<span class="dot-gap"> · </span>夕凪港</h2><div class="board-rule"></div><p>站台在窗外缓缓后退。车门始终没有打开。</p><p class="board-sub">下一站　<span>夕凪港</span></p></div></section>
+    <section class="intercom" id="intercom" aria-label="车内通话"><div class="phone-room">
+      <img src="assets/intercom.webp" loading="lazy" alt="潮湿的车窗旁，一部老式列车通话器仍挂在挂钩上">
+      <div class="phone-shadow"></div>
+      <div class="phone-caption"><p class="source-label">01 号车厢 · 内线电话</p>
+        <div class="beat"><h2>铃响了两声。</h2><p>来电灯亮在「车尾」。你坐在车头，听得很轻。</p></div>
+        <div class="beat"><h2>听筒还挂着。</h2><p>听筒里传来车厢连接门拉开的声音。过了一会儿，脚下也传来同一声。</p></div>
+        <div class="beat"><h2>电话那头，响起了铃声。</h2><p>两声。一远一近。你面前这部电话已经安静了。</p></div>
+      </div>
+    </div></section>
+    <section class="film" id="film" aria-label="车尾到你的座位"><div class="screen">
+      <div class="takes"><canvas id="reel" role="img" aria-label="沿列车过道向车头的连续镜头"></canvas></div>
+      <div class="film-shade"></div>
+      <div class="feed-top"><span id="feed-label">车内监视器　/　车尾</span><time>16:42</time></div>
+      <div class="film-base">
+        <div class="consist" aria-label="车厢位置"><span>04</span><i></i><span>03</span><i></i><span>02</span><i></i><span>01</span><b>07A 靠窗席</b></div>
+      </div>
+      <button type="button" id="film-audio" class="film-audio" aria-pressed="false"><svg class="icon"><use href="#sound"/></svg><span>开启声音</span></button>
+    </div><span id="gangway-door" aria-hidden="true"></span><span id="rain-window" aria-hidden="true"></span><span id="shoulder" aria-hidden="true"></span></section>
+    <footer><div class="end-ticket"><small>TIDEWAY RAIL　/　回收票根</small><p>夕凪港　16:42　<span id="end-seat">07A　靠窗席</span></p></div><a href="#top" id="restart">回到始发站</a></footer>
+  </main>
+  <dialog id="modal"><div class="modal-inner"><button id="close-dialog" class="close" aria-label="关闭">×</button><div id="modal-content"></div></div></dialog>
+</body></html>

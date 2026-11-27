@@ -1,0 +1,181 @@
+const modal = document.querySelector("#modal");
+const content = document.querySelector("#modal-content");
+const film = document.querySelector("#film");
+const audioButton = document.querySelector("#audio");
+const filmAudio = document.querySelector("#film-audio");
+const phone = document.querySelector("#intercom");
+const phoneBeats = [...phone.querySelectorAll(".beat")];
+const cars = [...film.querySelectorAll(".consist span")];
+const feedLabel = document.querySelector("#feed-label");
+const screen = film.querySelector(".screen");
+const canvas = document.querySelector("#reel");
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const feeds = ["车内监视器　/　04 号车厢", "车内监视器　/　03 号车厢", "车内监视器　/　02 号车厢"];
+const stops = [
+  {name:"汐崎站", en:"SHIOSAKI", image:"station", text:"从木造候车室穿过去就是一号站台。提前十分钟到站，可以在檐下坐一会儿，看列车从松林后面拐进来。", time:"始发站　·　行程起点"},
+  {name:"白岬灯塔", en:"SHIRAMISAKI", image:"lighthouse", text:"下车后沿海崖步道走八分钟，就能到达灯塔脚下。留在车上的旅客，请从左侧车窗欣赏白岬全景。", time:"中途站　·　出发后 18 分钟"},
+  {name:"夕凪港", en:"YUNAGI", image:"harbor", text:"渔船停在老海堤内侧。沿着缆绳和浮标走到堤岸尽头，能看见列车来时经过的那座灯塔。", time:"终点站　·　出发后 42 分钟"}
+];
+const runs = [["09:00","09:18","09:42"],["12:30","12:48","13:12"],["16:00","16:18","16:42"]];
+let chosen = null;
+try { const saved = Number.parseInt(sessionStorage.getItem("tideway-departure"),10); if (runs[saved]) chosen=saved; } catch {}
+function openModal(markup){
+  content.innerHTML=markup;
+  modal.setAttribute("aria-labelledby","dialog-title");
+  if (!modal.open) modal.showModal();
+  document.querySelector("#close-dialog").focus();
+}
+function ticketView(){
+  if (chosen !== null) {
+    openModal('<small class="modal-eyebrow">TIDEWAY RAIL · DAY PASS</small><h2 id="dialog-title">你的海岸车票</h2><p>汐崎站　—　夕凪港</p><div class="issued"><strong>'+runs[chosen][0]+'</strong><p>一号站台　·　靠海侧 07A</p></div><p class="small">这是一张本次旅程的虚构纪念票。</p><button class="ticket-button" id="change-run">更换班次</button>');
+    document.querySelector("#change-run").onclick=ticketForm;
+  } else ticketForm();
+}
+function ticketForm(){
+  openModal('<small class="modal-eyebrow">COASTAL DAY PASS</small><h2 id="dialog-title">领取观光车票</h2><p>汐崎站　—　夕凪港</p><p class="small">选一班车，领取属于你的虚构纪念票。</p><form id="reserve"><label for="departure">出发班次</label><select id="departure"><option value="0">09:00　晨间列车</option><option value="1">12:30　午后列车</option><option value="2">16:00　黄昏列车</option></select><button class="ticket-button" type="submit">领取纪念车票</button></form>');
+  const select=document.querySelector("#departure");select.value=chosen??2;
+  document.querySelector("#reserve").onsubmit=e=>{
+    e.preventDefault();chosen=Number(select.value);
+    try {sessionStorage.setItem("tideway-departure",chosen);} catch {}
+    updateTicket();ticketView();
+  };
+}
+function updateTicket(){if(chosen!==null){const button=document.querySelector('[data-dialog="ticket"]');button.lastChild.textContent="我的车票";document.querySelector("#end-seat").textContent="07A　靠窗席";}}
+updateTicket();
+document.querySelector('[data-dialog="ticket"]').onclick=ticketView;
+document.querySelector('[data-dialog="schedule"]').onclick=()=>openModal('<small class="modal-eyebrow">COASTAL TIMETABLE</small><h2 id="dialog-title">列车时刻</h2><table><thead><tr><th>汐崎站</th><th>白岬灯塔</th><th>夕凪港</th></tr></thead><tbody>'+runs.map(row=>'<tr>'+row.map(t=>'<td>'+t+'</td>').join('')+'</tr>').join('')+'</tbody></table><p class="small">每日三班，全程 42 分钟。请在一号站台候车。</p><button id="from-schedule" class="ticket-button">选择班次</button>');
+content.addEventListener("click",e=>{if(e.target.id==="from-schedule")ticketForm()});
+document.querySelectorAll("[data-stop]").forEach(button=>button.onclick=()=>{
+  const stop=stops[Number(button.dataset.stop)];
+  openModal('<img src="assets/'+stop.image+'.webp" alt="'+stop.name+'风景"><small class="modal-eyebrow">'+stop.en+'</small><h2 id="dialog-title">'+stop.name+'</h2><p>'+stop.text+'</p><p class="small">'+stop.time+'</p>');
+});
+document.querySelector("#close-dialog").onclick=()=>modal.close();
+modal.addEventListener("click",e=>{if(e.target===modal)modal.close()});
+
+let sound=null;
+function makeAmbience(){
+  const ctx=new AudioContext();
+  const master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
+  const noise=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate);
+  const samples=noise.getChannelData(0);
+  let last=0;
+  for(let i=0;i<samples.length;i++){
+    last=last*.94+(Math.random()-.5)*.13;
+    const beat=i/ctx.sampleRate;
+    samples[i]=last*(.4+1.1*Math.pow(Math.max(0,Math.cos(beat*Math.PI*4)),12));
+  }
+  const wheels=ctx.createBufferSource();wheels.buffer=noise;wheels.loop=true;
+  const filter=ctx.createBiquadFilter();filter.type="lowpass";filter.frequency.value=1400;wheels.connect(filter);filter.connect(master);wheels.start();
+  const hum=ctx.createOscillator(),level=ctx.createGain();hum.frequency.value=53;level.gain.value=.07;hum.connect(level);level.connect(master);hum.start();
+  const effects=ctx.createGain();
+  effects.gain.value=0;
+  effects.connect(ctx.destination);
+  return {ctx,master,filter,hum,effects,noise,enabled:false};
+}
+function setSound(on){
+  sound.enabled=on;
+  audioButton.setAttribute("aria-pressed",String(on));
+  audioButton.querySelector("span").textContent=on?"关闭车厢环境音":"开启车厢环境音";
+  filmAudio.setAttribute("aria-pressed",String(on));
+  filmAudio.querySelector("span").textContent=on?"关闭声音":"开启声音";
+  updateScene();
+}
+async function toggleSound(){
+  try{sound??=makeAmbience();await sound.ctx.resume();setSound(!sound.enabled);}
+  catch{for(const button of [audioButton,filmAudio]){button.querySelector("span").textContent="无法播放环境音";button.disabled=true}}
+}
+audioButton.onclick=toggleSound;
+filmAudio.onclick=toggleSound;
+const clamp=x=>Math.min(1,Math.max(0,x));
+function ramp(x,a,b){const t=clamp((x-a)/(b-a));return t*t*(3-2*t);}
+function progress(section){
+  const rect=section.getBoundingClientRect();
+  return clamp(-rect.top/Math.max(1,rect.height-section.firstElementChild.clientHeight));
+}
+// Position runs from 0 to 1 within each reel. Trigger sounds only on an actual
+// forward crossing; returning to a tab or dragging the scrollbar never plays a backlog.
+const phoneCues=[[.06,"ring",-.7,.23],[.095,"ring",-.7,.23],[.39,"door",-.65,.28],[.49,"door",-.25,.38],[.75,"ring",-.65,.23],[.80,"ring",.10,.34]];
+const filmCues=[
+  [4.84,"metal",-.70,.12], [5.72,"door",-.68,.32], [8.45,"creak",-.62,.25],
+  [12.38,"step",-.52,.27], [13.58,"step",-.33,.31],
+  [14.94,"step",-.12,.48], [15.10,"water",-.12,.26], [16.02,"step",.09,.33],
+  [17.51,"metal",.26,.19], [18.69,"cloth",.53,.47],
+  [19.65,"metal",.65,.35], [20.8,"metal",.62,.19], [22.1,"metal",.59,.10],
+  [42.45,"cloth",.77,.20], [45.42,"cloth",.72,.27], [46.26,"step",.18,.31], [46.41,"cloth",.42,.20]
+].map(([time,...cue])=>[time/41,...cue]);
+function foley(kind,pan,level){
+  const {ctx,effects,noise}=sound;
+  const t=ctx.currentTime;
+  const tonal=kind==="ring"||kind==="metal"||kind==="step";
+  const src=tonal?ctx.createOscillator():ctx.createBufferSource();
+  const filter=ctx.createBiquadFilter(),gain=ctx.createGain(),ear=ctx.createStereoPanner();
+  const duration={ring:.38,door:.73,step:.22,metal:.65,creak:.9,water:.16,cloth:.54}[kind];
+  if(tonal){
+    const pitch={ring:661,metal:1260,step:91}[kind];
+    src.type=kind==="ring"?"triangle":"sine";
+    src.frequency.setValueAtTime(pitch,t);
+    src.frequency.exponentialRampToValueAtTime(kind==="step"?39:pitch*.96,t+duration);
+  }else{src.buffer=noise;src.loop=true;}
+  filter.type=tonal?"lowpass":"bandpass";
+  filter.frequency.setValueAtTime({ring:1400,metal:2300,step:260,door:440,creak:920,water:1800,cloth:1150}[kind],t);
+  if(!tonal) filter.frequency.exponentialRampToValueAtTime(kind==="water"?520:170,t+duration);
+  const peak=level*(tonal?.38:2.5);
+  gain.gain.setValueAtTime(.0001,t);
+  gain.gain.exponentialRampToValueAtTime(peak,t+(kind==="cloth" ? .15 : .024));
+  gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  ear.pan.value=pan;src.connect(filter);filter.connect(gain);gain.connect(ear);ear.connect(effects);
+  src.onended=()=>[src,filter,gain,ear].forEach(node=>node.disconnect());
+  src.start(t);src.stop(t+duration+.02);
+}
+function playCrossing(cues,previous,current){
+  if(previous===null || current<=previous || current-previous>.13)return;
+  const hit=cues.filter(([at])=>at>previous && at<=current).at(-1);
+  if(hit)foley(hit[1],hit[2],hit[3]);
+}
+let previousPhone=null,previousFilm=null;
+const seekReel=createRailReel(canvas,t=>{
+  const stage=t<4.6?0:t<11.8?1:2;
+  const silent=t>=24;
+  screen.classList.toggle("silent",silent);
+  screen.classList.toggle("ended",t>=47.48);
+  const overlay=1-ramp(t,22.8,24);
+  screen.style.setProperty("--instruments",overlay);
+  film.querySelector(".film-base").setAttribute("aria-hidden",String(silent));
+  film.querySelector(".feed-top").setAttribute("aria-hidden",String(silent));
+  feedLabel.textContent=feeds[stage];
+  cars.forEach((car,i)=>car.classList.toggle("lit",i===stage));
+  const description=t<4.6?"远处门后的身影":t<11.35?"一只手握住门沿，将连接门慢慢推开":t<14.1?"黑色制服的人跨过门槛，从椅背后一步步走近":t<16.39?"皮鞋落进过道里的浅水，后脚跟随即离地":t<19.48?"手指压住椅背扶手，湿外套从镜头前擦过":t<26.8?"吊环还在摆动，前方的车厢渐渐暗下去":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
+  if(canvas.getAttribute("aria-label")!==description)canvas.setAttribute("aria-label",description);
+  if(sound?.enabled && !document.hidden)playCrossing(filmCues,previousFilm,t/41);
+  previousFilm=t/41;
+});
+let scheduled=false;
+function updateScene(){
+  scheduled=false;
+  const ph=progress(phone),p=progress(film);
+  const phonePosition=clamp((ph-.07)/.86)*2;
+  phoneBeats.forEach((el,i)=>{
+    el.style.opacity=1-ramp(Math.abs(phonePosition-i),.27,.49);
+    el.setAttribute("aria-hidden",String(i!==Math.round(phonePosition)));
+  });
+  const rect=film.getBoundingClientRect();
+  seekReel(p,rect.top<innerHeight && rect.bottom>0,reduceMotion.matches);
+  if(sound){
+    const t=sound.ctx.currentTime;
+    const inStory=document.querySelector("#guide").getBoundingClientRect().top<innerHeight && film.getBoundingClientRect().bottom>0;
+    const audible=sound.enabled && !document.hidden && inStory;
+    const volume=audible ? .35*(1-ramp(ph,0,.75))+.14*ramp(p,.36,.82)*(1-ramp(p,.87,1)) : 0;
+    sound.master.gain.setTargetAtTime(volume,t,.45);
+    sound.effects.gain.setTargetAtTime(audible?1:0,t,.03);
+    sound.hum.frequency.setTargetAtTime(53-21*ramp(p,.3,.93),t,.4);
+    sound.filter.frequency.setTargetAtTime(1400-1030*ramp(ph,0,1),t,.4);
+    if(audible)playCrossing(phoneCues,previousPhone,ph);
+  }
+  previousPhone=ph;
+}
+function queueScene(){if(!scheduled){scheduled=true;requestAnimationFrame(updateScene)}}
+window.addEventListener("scroll",queueScene,{passive:true});window.addEventListener("resize",queueScene);
+reduceMotion.addEventListener("change",queueScene);
+document.addEventListener("visibilitychange",updateScene);
+document.querySelector("#restart").onclick=e=>{e.preventDefault();if(sound)setSound(false);window.scrollTo({top:0,behavior:"instant"});document.querySelector(".wordmark").focus({preventScroll:true});};
+updateScene();

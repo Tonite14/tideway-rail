@@ -1,0 +1,178 @@
+/* Compose the filmed inserts and carriage plates in a shared 832 × 466 frame. */
+function createRailReel(canvas, onFrame) {
+  const ctx = canvas.getContext("2d", {alpha:false});
+  const width = 832, height = 466, duration = 48.5;
+  const startOfTilt=43.05;
+  const stops = [4.6, 11.8, 25, duration];
+  const names = ["carriage","gangway","door-preview","approach-preview","empty-aisle","rain-window-preview"];
+  const plates = {}, parts = {};
+  let loading, ready=false, visible=false, reduced=false, raf=0;
+  let target=0, time=0, lastFrame=0;
+  const unit = n => Math.max(0,Math.min(1,n));
+  const ease = (n,a,b) => {const u=unit((n-a)/(b-a));return u*u*(3-2*u)};
+
+  function matte(name, source, box, outline) {
+    const [x,y,w,h]=box, tile=document.createElement("canvas");
+    tile.width=w;tile.height=h;
+    const pen=tile.getContext("2d");
+    pen.translate(-x,-y);pen.clip(new Path2D(outline),"evenodd");
+    pen.drawImage(plates[source],0,0,width,height);
+    parts[name]={tile,x,y};
+  }
+  function cutParts() {
+    matte("ring","gangway",[695,0,70,198],
+      "M727 -4 L748 -4 Q747 50 747 99 Q745 106 750 113 C773 135 762 180 744 192 Q711 210 702 170 Q694 139 710 115 Q718 105 723 103 Z M729 120 C715 129 714 165 725 178 C745 193 756 148 745 126 Q738 116 729 120Z");
+  }
+  function plate(name){ctx.drawImage(plates[name],0,0,width,height)}
+  function closeUp(zoom,x,y){
+    ctx.translate(x,y);ctx.scale(zoom,zoom);ctx.translate(-x,-y);
+  }
+  function makeClip(name,start,length,columns=5,rows=4){
+    const video=document.createElement("video");
+    video.muted=true;
+    video.playsInline=true;
+    video.preload="auto";
+    let playPending=false,manual=false,loadingVideo=false;
+    const active=t=>t>=start && t<start+length;
+    function refresh(){
+      if(ready && visible && !document.hidden && active(time))draw(time);
+    }
+    video.addEventListener("seeked",refresh);
+    video.addEventListener("loadeddata",refresh);
+    return {
+      start,length,active,
+      load(){
+        if(loadingVideo)return;
+        loadingVideo=true;
+        const url="assets/"+name+".mp4"+(name==="rain-window"?"?v=drag":"");
+        function attach(src){video.src=src;video.load()}
+        // A locally buffered finale remains frame-seekable on static hosts
+        // that return a complete file even when the decoder requests a range.
+        if(name==="rain-window" && location.protocol!=="file:"){
+          fetch(url).then(response=>{
+            if(!response.ok)throw new Error(String(response.status));
+            return response.blob();
+          }).then(blob=>attach(URL.createObjectURL(blob))).catch(()=>attach(url));
+        }else attach(url);
+      },
+      pause(){if(!video.paused)video.pause()},
+      paint(t){
+        const seconds=Math.max(0,Math.min(t-start,length-1/24));
+        const drift=seconds-video.currentTime;
+        const playable=video.readyState>=2 && !video.error;
+        if(playable && !video.seeking && Math.abs(drift)>(reduced ? .025 : .14))video.currentTime=seconds;
+        if(playable && !video.seeking && Math.abs(drift)<(reduced ? .025 : .17)){
+          ctx.drawImage(video,0,0,width,height);
+        }else{
+          const sheet=plates[name+"-preview"],w=sheet.naturalWidth/columns,h=sheet.naturalHeight/rows;
+          const i=Math.round(unit(seconds/(length-1/24))*(columns*rows-1));
+          ctx.drawImage(sheet,(i%columns)*w,Math.floor(i/columns)*h,w,h,0,0,width,height);
+        }
+        const limit=stops.find(end=>target<end)??duration;
+        if(time<limit && !reduced && visible && !document.hidden && playable && video.paused && !playPending && !manual && seconds<length-.05){
+          playPending=true;
+          video.play().catch(error=>{if(error.name!=="AbortError")manual=true}).finally(()=>{playPending=false});
+        }
+      }
+    };
+  }
+  const threshold=makeClip("door",4.15,173/24);
+  const approach=makeClip("approach",11.35,195/24);
+  const windowFilm=makeClip("rain-window",26.8,521/24,8,16);
+  const clips=[threshold,approach,windowFilm];
+
+  // Each pivot is attached to the same receding rail. Impulses move from the
+  // far straps to the near ones and decay on the playback clock after contact.
+  const straps=[
+    [458,120,.13,14.0],[477,103,.19,15.4],[500,81,.26,16.4],
+    [532,55,.34,17.5],[576,20,.44,18.5],[641,-35,.58,19.35],
+    [733,-90,.82,20.15],[367,112,.15,14.8],[327,78,.27,16.8],[265,27,.43,18.0],[174,-49,.67,19.55]
+  ];
+  function hangingRing(x,y,scale,hit,t) {
+    const age=t-hit;
+    const rotation=age<=0?0:Math.sin(age*(5.2-scale))*.44*Math.exp(-age*.48);
+    ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.rotate(rotation);
+    ctx.drawImage(parts.ring.tile,-40,0);ctx.restore();
+  }
+  function passage(t){
+    const age=t-approach.start;
+    if(age<approach.length){
+      approach.paint(t);
+      blackout(.87*ease(age,approach.length-.33,approach.length));
+      return;
+    }
+
+    ctx.save();closeUp(1.025,416,230);plate("empty-aisle");
+    for(const [x,y,s,hit] of straps)hangingRing(x,y,s,hit,t);
+    ctx.restore();
+    blackout(.87*(1-ease(age,approach.length,approach.length+.54)));
+  }
+  function blackout(amount){
+    ctx.save();ctx.globalAlpha=unit(amount);ctx.fillStyle="#020506";
+    ctx.fillRect(0,0,width,height);ctx.restore();
+  }
+  function draw(t){
+    if(!ctx||!ready)return;
+    const viewW=canvas.width,viewH=canvas.height;
+    const ratio=Math.max(viewW/width,viewH/height);
+    // Portrait view keeps the landing heel and the gripping fingers in frame.
+    const atDoor=t>=threshold.start && t<approach.start;
+    const insertFocus=atDoor ? .14 : t>=14.10 && t<16.39 ? .14 : t>=16.39 && t<19.48 ? .08 : 0;
+    const framing=.50+insertFocus+.15*ease(t,26.6,27.15)+.055*ease(t,40.0,41.9)-.16*ease(t,43.5,45.1);
+    ctx.setTransform(ratio,0,0,ratio,(viewW-width*ratio)*framing,(viewH-height*ratio)*.46);
+    ctx.fillStyle="#080d0c";ctx.fillRect(0,0,width,height);
+    for(const clip of clips)if(!clip.active(t))clip.pause();
+    if(t<4.65){
+      ctx.save();closeUp(1+.14*ease(t,0,4.65),415,207);plate("carriage");ctx.restore();
+    }
+    if(t>=threshold.start && t<approach.start){
+      ctx.save();ctx.globalAlpha=ease(t,threshold.start,4.65);threshold.paint(t);ctx.restore();
+    }
+    if(t>=approach.start && t<26.8){
+      passage(t);blackout(.99*ease(t,23.8,26.65));
+    }
+    if(t>=windowFilm.start)windowFilm.paint(t);
+  }
+  function resize(){
+    const box=canvas.getBoundingClientRect();
+    const density=Math.min(devicePixelRatio||1,1.6,1600/Math.max(1,box.width));
+    canvas.width=Math.max(1,Math.round(box.width*density));
+    canvas.height=Math.max(1,Math.round(box.height*density));
+    if(visible)draw(time);
+  }
+  function prepare(){
+    if(loading)return;
+    for(const clip of clips)clip.load();
+    loading=Promise.all(names.map(name=>new Promise((resolve,reject)=>{
+      const img=new Image();img.onload=()=>{plates[name]=img;resolve()};img.onerror=reject;
+      img.src="assets/"+name+".webp"+(name==="rain-window-preview"?"?v=drag":"");
+    }))).then(()=>{cutParts();ready=true;resize();request()}).catch(()=>{loading=null});
+  }
+  function tick(now){
+    raf=0;if(!visible||document.hidden||!ready)return;
+    if(lastFrame && now-lastFrame<30){raf=requestAnimationFrame(tick);return}
+    const dt=lastFrame?Math.min(.12,(now-lastFrame)/1000):0;lastFrame=now;
+    const limit=stops.find(end=>target<end)??duration;
+    const advance=time>=startOfTilt?time+dt:Math.max(time+dt,time+(Math.min(target,startOfTilt)-time)*(1-Math.exp(-dt*7)));
+    time=reduced?target:Math.min(limit,advance);
+    draw(time);onFrame(time);
+    if(!reduced && time<limit)raf=requestAnimationFrame(tick);
+    else {lastFrame=0;for(const clip of clips)clip.pause()}
+  }
+  function request(){if(!raf && ready && visible && !document.hidden)raf=requestAnimationFrame(tick)}
+  new ResizeObserver(resize).observe(canvas);
+  const preload=new IntersectionObserver(entries=>{
+    if(entries.some(entry=>entry.isIntersecting)){prepare();preload.disconnect()}
+  },{rootMargin:"150% 0px"});
+  preload.observe(canvas);
+  return function seek(progress,isVisible,reduce){
+    const next=progress*duration;
+    if(reduce)time=next;
+    else if(next<target-.025)time=Math.min(time,next);
+    else if(Math.abs(next-target)>5 || !visible)time=next>startOfTilt?Math.max(time,startOfTilt):next;
+    target=next;visible=isVisible;reduced=reduce;
+    for(const clip of clips)if(reduced || !visible || document.hidden || !clip.active(time))clip.pause();
+    if(!visible||document.hidden){cancelAnimationFrame(raf);raf=0;lastFrame=0;return}
+    prepare();request();
+  };
+}
