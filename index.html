@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f5eb"><title>潮汐铁道 Tideway Rail｜海岸观光专线</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23193e3b'/%3E%3Cpath d='M7 25h26M7 30h26M11 20a9 9 0 0 1 18 0Z' fill='%23f7e8be' stroke='%23f7e8be' stroke-width='2'/%3E%3C/svg%3E">
-  <link rel="preload" href="assets/coast.webp" as="image"><link rel="stylesheet" href="style.css?v=drag"><script defer src="reel.js?v=drag"></script><script defer src="rail.js?v=drag"></script>
+  <link rel="preload" href="assets/coast.webp" as="image" media="(min-width:701px)"><link rel="preload" href="assets/coast-mobile.webp" as="image" media="(max-width:700px)"><link rel="stylesheet" href="style.css?v=load2"><script defer src="reel.js?v=load2"></script><script defer src="rail.js?v=drag"></script>
 </head>
 <body id="top">
   <svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -23,7 +23,7 @@
   </div></header>
   <main>
     <section class="hero" aria-labelledby="headline">
-      <img class="hero-art" src="assets/coast.webp" alt="橘红色复古列车沿碧蓝海岸驶来，远处是层叠的青色海岬">
+      <picture><source media="(max-width:700px)" srcset="assets/coast-mobile.webp"><img class="hero-art" src="assets/coast.webp" alt="橘红色复古列车沿碧蓝海岸驶来，远处是层叠的青色海岬"></picture>
       <div class="hero-inner wrap"><div class="hero-copy">
         <p class="kicker hero-kicker"><span></span> COASTAL EXCURSIONS</p>
         <h1 id="headline">下一站，<br>去看海<span>。</span></h1>
@@ -36,9 +36,9 @@
     <section class="stops wrap" id="stops">
       <div class="section-head"><div><p class="kicker"><span></span> ALONG THE LINE</p><h2>沿线风景</h2></div><p class="section-note">一张车票，三处值得停留的风景。</p></div>
       <div class="postcards">
-        <button class="card" data-stop="0"><div class="art"><img src="assets/station.webp" alt="阳光下的木造车站"><span class="station-tag">TW · 01</span></div><div class="card-title"><div><small>SHIOSAKI</small><h3>汐崎站</h3></div><span class="plus">＋</span></div><p>木站房的屋檐下，等一阵带盐味的风。</p></button>
-        <button class="card" data-stop="1"><div class="art"><img src="assets/lighthouse.webp" alt="绿色海岬上的白色灯塔"><span class="station-tag">TW · 02</span></div><div class="card-title"><div><small>SHIRAMISAKI</small><h3>白岬灯塔</h3></div><span class="plus">＋</span></div><p>沿着海崖步道，走到白色灯塔的影子里。</p></button>
-        <button class="card" data-stop="2"><div class="art"><img src="assets/harbor.webp" alt="夕阳下静谧的渔港"><span class="station-tag">TW · 03</span></div><div class="card-title"><div><small>YUNAGI</small><h3>夕凪港</h3></div><span class="plus">＋</span></div><p>在最后一班渡船靠岸前，看海面慢慢变红。</p></button>
+        <button class="card" data-stop="0"><div class="art"><img loading="lazy" decoding="async" src="assets/station.webp" alt="阳光下的木造车站"><span class="station-tag">TW · 01</span></div><div class="card-title"><div><small>SHIOSAKI</small><h3>汐崎站</h3></div><span class="plus">＋</span></div><p>木站房的屋檐下，等一阵带盐味的风。</p></button>
+        <button class="card" data-stop="1"><div class="art"><img loading="lazy" decoding="async" src="assets/lighthouse.webp" alt="绿色海岬上的白色灯塔"><span class="station-tag">TW · 02</span></div><div class="card-title"><div><small>SHIRAMISAKI</small><h3>白岬灯塔</h3></div><span class="plus">＋</span></div><p>沿着海崖步道，走到白色灯塔的影子里。</p></button>
+        <button class="card" data-stop="2"><div class="art"><img loading="lazy" decoding="async" src="assets/harbor.webp" alt="夕阳下静谧的渔港"><span class="station-tag">TW · 03</span></div><div class="card-title"><div><small>YUNAGI</small><h3>夕凪港</h3></div><span class="plus">＋</span></div><p>在最后一班渡船靠岸前，看海面慢慢变红。</p></button>
       </div>
     </section>
     <section id="guide" class="guide"><div class="wrap guide-grid"><div class="guide-art"><img src="assets/lighthouse.webp" loading="lazy" alt="白岬灯塔观景窗"><div>白岬灯塔 · 左侧车窗</div></div>

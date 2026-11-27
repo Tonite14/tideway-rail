@@ -4,9 +4,10 @@ function createRailReel(canvas, onFrame) {
   const width = 832, height = 466, duration = 48.5;
   const startOfTilt=43.05;
   const stops = [4.6, 11.8, 25, duration];
-  const names = ["carriage","gangway","door-preview","approach-preview","empty-aisle","rain-window-preview"];
   const plates = {}, parts = {};
-  let loading, ready=false, visible=false, reduced=false, raf=0;
+  const requests=new Map();
+  const compact=matchMedia("(max-width: 760px)").matches || navigator.connection?.saveData===true;
+  let visible=false, reduced=false, raf=0;
   let target=0, time=0, lastFrame=0;
   const unit = n => Math.max(0,Math.min(1,n));
   const ease = (n,a,b) => {const u=unit((n-a)/(b-a));return u*u*(3-2*u)};
@@ -27,6 +28,21 @@ function createRailReel(canvas, onFrame) {
   function closeUp(zoom,x,y){
     ctx.translate(x,y);ctx.scale(zoom,zoom);ctx.translate(-x,-y);
   }
+  function loadPlate(name,file=name){
+    if(requests.has(name))return;
+    const img=new Image();
+    requests.set(name,img);
+    img.onload=()=>{
+      plates[name]=img;
+      if(name==="gangway")cutParts();
+      request();
+    };
+    img.onerror=()=>setTimeout(()=>{
+      requests.delete(name);
+      if(visible)prepare(time);
+    },3500);
+    img.src="assets/"+file+".webp";
+  }
   function makeClip(name,start,length,columns=5,rows=4){
     const video=document.createElement("video");
     video.muted=true;
@@ -34,9 +50,9 @@ function createRailReel(canvas, onFrame) {
     video.preload="auto";
     let playPending=false,manual=false,loadingVideo=false;
     const active=t=>t>=start && t<start+length;
-    function refresh(){
-      if(ready && visible && !document.hidden && active(time))draw(time);
-    }
+    const preview=name+"-preview";
+    const file=name+(compact?"-mobile":"");
+    function refresh(){if(time>=start-.25 && time<start+length)request()}
     video.addEventListener("seeked",refresh);
     video.addEventListener("loadeddata",refresh);
     return {
@@ -44,16 +60,17 @@ function createRailReel(canvas, onFrame) {
       load(){
         if(loadingVideo)return;
         loadingVideo=true;
-        const url="assets/"+name+".mp4"+(name==="rain-window"?"?v=drag":"");
-        function attach(src){video.src=src;video.load()}
-        // A locally buffered finale remains frame-seekable on static hosts
-        // that return a complete file even when the decoder requests a range.
-        if(name==="rain-window" && location.protocol!=="file:"){
-          fetch(url).then(response=>{
-            if(!response.ok)throw new Error(String(response.status));
-            return response.blob();
-          }).then(blob=>attach(URL.createObjectURL(blob))).catch(()=>attach(url));
-        }else attach(url);
+        video.src="assets/"+file+".mp4";
+        video.load();
+      },
+      preview(){loadPlate(preview,file+"-preview")},
+      ready(t){
+        if(plates[preview])return true;
+        if(video.readyState<2 || video.seeking || video.error)return false;
+        const seconds=Math.max(0,Math.min(t-start,length-1/24));
+        if(Math.abs(seconds-video.currentTime)<(reduced ? .025 : .14))return true;
+        video.currentTime=seconds;
+        return false;
       },
       pause(){if(!video.paused)video.pause()},
       paint(t){
@@ -64,7 +81,7 @@ function createRailReel(canvas, onFrame) {
         if(playable && !video.seeking && Math.abs(drift)<(reduced ? .025 : .17)){
           ctx.drawImage(video,0,0,width,height);
         }else{
-          const sheet=plates[name+"-preview"],w=sheet.naturalWidth/columns,h=sheet.naturalHeight/rows;
+          const sheet=plates[preview],w=sheet.naturalWidth/columns,h=sheet.naturalHeight/rows;
           const i=Math.round(unit(seconds/(length-1/24))*(columns*rows-1));
           ctx.drawImage(sheet,(i%columns)*w,Math.floor(i/columns)*h,w,h,0,0,width,height);
         }
@@ -103,7 +120,7 @@ function createRailReel(canvas, onFrame) {
     }
 
     ctx.save();closeUp(1.025,416,230);plate("empty-aisle");
-    for(const [x,y,s,hit] of straps)hangingRing(x,y,s,hit,t);
+    if(parts.ring)for(const [x,y,s,hit] of straps)hangingRing(x,y,s,hit,t);
     ctx.restore();
     blackout(.87*(1-ease(age,approach.length,approach.length+.54)));
   }
@@ -112,7 +129,11 @@ function createRailReel(canvas, onFrame) {
     ctx.fillRect(0,0,width,height);ctx.restore();
   }
   function draw(t){
-    if(!ctx||!ready)return;
+    if(!ctx)return false;
+    const clip=t>=windowFilm.start?windowFilm:approach.active(t)?approach:threshold.active(t)?threshold:null;
+    if(clip && !clip.ready(t))return false;
+    if(t<threshold.start && !plates.carriage)return false;
+    if(t>=approach.start+approach.length && t<windowFilm.start && !plates["empty-aisle"])return false;
     const viewW=canvas.width,viewH=canvas.height;
     const ratio=Math.max(viewW/width,viewH/height);
     // Portrait view keeps the landing heel and the gripping fingers in frame.
@@ -122,47 +143,60 @@ function createRailReel(canvas, onFrame) {
     ctx.setTransform(ratio,0,0,ratio,(viewW-width*ratio)*framing,(viewH-height*ratio)*.46);
     ctx.fillStyle="#080d0c";ctx.fillRect(0,0,width,height);
     for(const clip of clips)if(!clip.active(t))clip.pause();
-    if(t<4.65){
+    if(t<4.65 && plates.carriage){
       ctx.save();closeUp(1+.14*ease(t,0,4.65),415,207);plate("carriage");ctx.restore();
     }
     if(t>=threshold.start && t<approach.start){
-      ctx.save();ctx.globalAlpha=ease(t,threshold.start,4.65);threshold.paint(t);ctx.restore();
+      ctx.save();ctx.globalAlpha=plates.carriage?ease(t,threshold.start,4.65):1;threshold.paint(t);ctx.restore();
     }
     if(t>=approach.start && t<26.8){
       passage(t);blackout(.99*ease(t,23.8,26.65));
     }
     if(t>=windowFilm.start)windowFilm.paint(t);
+    canvas.classList.add("has-frame");
+    return true;
   }
   function resize(){
     const box=canvas.getBoundingClientRect();
     const density=Math.min(devicePixelRatio||1,1.6,1600/Math.max(1,box.width));
-    canvas.width=Math.max(1,Math.round(box.width*density));
-    canvas.height=Math.max(1,Math.round(box.height*density));
+    const w=Math.max(1,Math.round(box.width*density)),h=Math.max(1,Math.round(box.height*density));
+    if(canvas.width===w && canvas.height===h)return;
+    canvas.width=w;canvas.height=h;
+    canvas.classList.remove("has-frame");
     if(visible)draw(time);
   }
-  function prepare(){
-    if(loading)return;
-    for(const clip of clips)clip.load();
-    loading=Promise.all(names.map(name=>new Promise((resolve,reject)=>{
-      const img=new Image();img.onload=()=>{plates[name]=img;resolve()};img.onerror=reject;
-      img.src="assets/"+name+".webp"+(name==="rain-window-preview"?"?v=drag":"");
-    }))).then(()=>{cutParts();ready=true;resize();request()}).catch(()=>{loading=null});
+  function prepare(t){
+    if(t<threshold.start)loadPlate("carriage","carriage-fast");
+    for(const clip of clips){
+      if(t>=clip.start-2.4 && t<clip.start+clip.length){
+        clip.preview();
+        clip.load();
+      }
+    }
+    if(t>=approach.start+approach.length-2 && t<windowFilm.start){
+      loadPlate("empty-aisle");loadPlate("gangway");
+    }
   }
   function tick(now){
-    raf=0;if(!visible||document.hidden||!ready)return;
+    raf=0;if(!visible||document.hidden)return;
     if(lastFrame && now-lastFrame<30){raf=requestAnimationFrame(tick);return}
     const dt=lastFrame?Math.min(.12,(now-lastFrame)/1000):0;lastFrame=now;
     const limit=stops.find(end=>target<end)??duration;
     const advance=time>=startOfTilt?time+dt:Math.max(time+dt,time+(Math.min(target,startOfTilt)-time)*(1-Math.exp(-dt*7)));
-    time=reduced?target:Math.min(limit,advance);
-    draw(time);onFrame(time);
+    const next=reduced?target:Math.min(limit,advance);
+    prepare(next);
+    if(!draw(next)){lastFrame=0;return}
+    time=next;onFrame(time);
     if(!reduced && time<limit)raf=requestAnimationFrame(tick);
     else {lastFrame=0;for(const clip of clips)clip.pause()}
   }
-  function request(){if(!raf && ready && visible && !document.hidden)raf=requestAnimationFrame(tick)}
+  function request(){if(!raf && visible && !document.hidden)raf=requestAnimationFrame(tick)}
   new ResizeObserver(resize).observe(canvas);
   const preload=new IntersectionObserver(entries=>{
-    if(entries.some(entry=>entry.isIntersecting)){prepare();preload.disconnect()}
+    if(entries.some(entry=>entry.isIntersecting)){
+      if(!visible)loadPlate("carriage","carriage-fast");
+      preload.disconnect();
+    }
   },{rootMargin:"150% 0px"});
   preload.observe(canvas);
   return function seek(progress,isVisible,reduce){
@@ -173,6 +207,6 @@ function createRailReel(canvas, onFrame) {
     target=next;visible=isVisible;reduced=reduce;
     for(const clip of clips)if(reduced || !visible || document.hidden || !clip.active(time))clip.pause();
     if(!visible||document.hidden){cancelAnimationFrame(raf);raf=0;lastFrame=0;return}
-    prepare();request();
+    prepare(time);request();
   };
 }
