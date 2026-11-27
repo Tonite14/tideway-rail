@@ -1,0 +1,129 @@
+// The sticky section's scrollable distance represents one complete screening.
+function paceFilmScroll(film, screen, motionPreference, playbackTime, unavailable) {
+  let accepted = window.scrollY;
+  let cursor = accepted;
+  let destination = accepted;
+  let frame = 0;
+  let previousTick = 0;
+  let touch = null;
+  let chapterHash = "";
+  let chapterSeek = false;
+
+  function bounds() {
+    const rect = film.getBoundingClientRect();
+    const top = rect.top + window.scrollY;
+    const span = Math.max(1, rect.height - screen.clientHeight);
+    return {top, span, end: top + span};
+  }
+  function cancel() {
+    cancelAnimationFrame(frame);
+    frame = previousTick = 0;
+    destination = cursor = accepted = window.scrollY;
+  }
+  function write(y) {
+    cursor = y;
+    window.scrollTo({top: y, behavior: "instant"});
+    accepted = window.scrollY;
+  }
+  function enabled() {
+    return !motionPreference.matches && !unavailable() && !document.hidden;
+  }
+  function intercept(from, to, box) {
+    return enabled() && to > from && to > box.top &&
+      (from < box.end - 1 || playbackTime() < RAIL_FILM_SECONDS);
+  }
+  function step(now) {
+    frame = 0;
+    if (!enabled()) { cancel(); return; }
+    const {top, span, end} = bounds();
+    const seconds = Math.min(.1, Math.max(0, now - previousTick) / 1000);
+    previousTick = now;
+    const pixelsPerSecond = span / RAIL_FILM_SECONDS;
+    // Allow enough lead to cross the next chapter boundary, even on rounded scroll positions.
+    const buffered = top + (playbackTime() + .12) * pixelsPerSecond;
+    const next = Math.min(destination, end, buffered, cursor + seconds * pixelsPerSecond);
+    if (next > cursor) write(next);
+    if (cursor + .01 < Math.min(destination, end)) frame = requestAnimationFrame(step);
+  }
+  function advance(to, box) {
+    if (accepted < box.top) write(box.top);
+    destination = Math.min(box.end, Math.max(cursor, to));
+    if (!frame) {
+      previousTick = performance.now();
+      frame = requestAnimationFrame(step);
+    }
+  }
+  function input(delta) {
+    if (delta <= 0) { cancel(); return false; }
+    const box = bounds();
+    const to = Math.max(window.scrollY, destination) + delta;
+    if (!intercept(window.scrollY, to, box)) return false;
+    advance(to, box);
+    return true;
+  }
+  function recognizeChapter() {
+    const hash = location.hash;
+    if (!["#gangway-door", "#rain-window", "#shoulder"].includes(hash)) {
+      chapterHash = "";
+      return false;
+    }
+    const atAnchor = Math.abs(document.getElementById(hash.slice(1)).getBoundingClientRect().top) <= 2;
+    if (!atAnchor || chapterHash === hash) return false;
+    chapterHash = hash;
+    chapterSeek = true;
+    return true;
+  }
+  function nativeScroll() {
+    if (recognizeChapter()) { cancel(); return; }
+    const y = window.scrollY;
+    if (y === accepted) return;
+    const box = bounds();
+    if (!intercept(accepted, y, box)) { cancel(); return; }
+    // Scrollbar drags and momentum that began above the sticky screen can bypass input events.
+    write(Math.max(cursor, box.top));
+    advance(Math.max(y, destination), box);
+  }
+  window.addEventListener("scroll", nativeScroll, {passive: true});
+  window.addEventListener("wheel", event => {
+    if (!event.cancelable || event.ctrlKey || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
+    if (input(event.deltaY * unit)) event.preventDefault();
+  }, {passive: false});
+  window.addEventListener("touchstart", event => {
+    cancel();
+    touch = event.touches.length === 1 ? {y: event.touches[0].clientY, held: false} : null;
+  }, {passive: true});
+  window.addEventListener("touchmove", event => {
+    if (!touch || !event.cancelable || event.touches.length !== 1 || document.querySelector("dialog[open]")) return;
+    const y = event.touches[0].clientY;
+    const delta = touch.y - y;
+    touch.y = y;
+    if (!delta) return;
+    if (input(delta)) {
+      event.preventDefault();
+      touch.held = true;
+    } else if (touch.held) {
+      event.preventDefault();
+      write(window.scrollY + delta);
+      cancel();
+    }
+  }, {passive: false});
+  window.addEventListener("touchend", () => { touch = null; }, {passive: true});
+  window.addEventListener("touchcancel", () => { touch = null; }, {passive: true});
+  window.addEventListener("keydown", event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+        document.querySelector("dialog[open]") || event.target.closest("input,select,textarea,[contenteditable=true]")) return;
+    if (["Home","PageUp","ArrowUp"].includes(event.key) || (event.key === " " && event.shiftKey)) { cancel(); return; }
+    if (event.key === " " && event.target.closest("button,a")) return;
+    const delta = {End: document.documentElement.scrollHeight, ArrowDown: 40, PageDown: innerHeight * .9, " ": innerHeight * .9}[event.key];
+    if (delta && input(delta)) event.preventDefault();
+  });
+  document.addEventListener("visibilitychange", cancel);
+  motionPreference.addEventListener("change", cancel);
+  recognizeChapter();
+  return () => {
+    const jump = chapterSeek;
+    chapterSeek = false;
+    return jump;
+  };
+}

@@ -178,9 +178,10 @@ function mixAudio(){
 const ticketFooter=document.querySelector("footer");
 ticketFooter.hidden=true;
 let finaleUnavailable=false;
+const consumeChapterLink=paceFilmScroll(film,screen,reduceMotion,()=>filmTime,()=>finaleUnavailable);
 const seekReel=createRailReel(canvas,t=>{
   filmTime=t;
-  const ticketLocked=t<48.5 && !finaleUnavailable;
+  const ticketLocked=t<RAIL_FILM_SECONDS && !finaleUnavailable;
   if(ticketFooter.hidden!==ticketLocked)ticketFooter.hidden=ticketLocked;
   const stage=t<4.6?0:t<11.8?1:2;
   const silent=t>=24;
@@ -211,7 +212,7 @@ function updateScene(){
   filmVisible=rect.top<innerHeight && rect.bottom>0;
   storyVisible=document.querySelector("#guide").getBoundingClientRect().top<innerHeight && rect.bottom>0;
   phoneProgress=ph;
-  seekReel(p,filmVisible,reduceMotion.matches);
+  seekReel(p,filmVisible,reduceMotion.matches,consumeChapterLink());
   if(mixAudio() && !filmVisible)playCrossing(phoneCues,previousPhone,ph);
   previousPhone=ph;
 }

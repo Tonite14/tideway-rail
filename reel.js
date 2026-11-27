@@ -1,12 +1,12 @@
 /* Compose the filmed inserts and carriage plates in a shared 832 × 466 frame. */
+const RAIL_FILM_SECONDS = 48.5;
 function createRailReel(canvas, onFrame, onMediaFailure) {
   const ctx = canvas.getContext("2d", {alpha:false});
-  const width = 832, height = 466, duration = 48.5;
+  const width = 832, height = 466, duration = RAIL_FILM_SECONDS;
   const stops = [4.6, 11.8, 25, duration];
   const plates = {}, parts = {};
   const requests=new Map();
   const saveData=navigator.connection?.saveData===true;
-  let firstEntry=true;
   let visible=false, reduced=false, raf=0;
   let target=0, time=0, lastFrame=0;
   const unit = n => Math.max(0,Math.min(1,n));
@@ -38,7 +38,8 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
       request();
     };
     img.onerror=()=>{
-      if(name==="rain-window-preview")windowFilm.checkFailure();
+      if(name==="carriage" || name==="empty-aisle")onMediaFailure();
+      for(const clip of clips)if(name===clip.previewName)clip.checkFailure();
       setTimeout(()=>{requests.delete(name);if(visible)prepare(time)},3500);
     };
     img.src="assets/"+file+".webp";
@@ -55,14 +56,14 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     const previewFile=(saveData?name+"-mobile":name)+"-preview";
     function checkFailure(){
       const sheet=requests.get(preview);
-      if(name==="rain-window" && video.error && sheet?.complete && !sheet.naturalWidth)onMediaFailure();
+      if(video.error && sheet?.complete && !sheet.naturalWidth)onMediaFailure();
     }
     function refresh(){if(time>=start-.25 && time<start+length)request()}
     video.addEventListener("seeked",refresh);
     video.addEventListener("loadeddata",refresh);
     video.addEventListener("error",checkFailure);
     return {
-      start,length,active,
+      start,length,active,previewName:preview,
       load(){
         if(loadingVideo)return;
         loadingVideo=true;
@@ -191,8 +192,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     if(lastFrame && now-lastFrame<30){raf=requestAnimationFrame(tick);return}
     const dt=lastFrame?Math.min(.12,(now-lastFrame)/1000):0;lastFrame=now;
     const limit=stops.find(end=>target<end)??duration;
-    const advance=time>=windowFilm.start?time+dt:Math.max(time+dt,time+(Math.min(target,windowFilm.start)-time)*(1-Math.exp(-dt*7)));
-    const next=reduced?target:Math.min(limit,advance);
+    const next=reduced?target:Math.min(limit,time+dt);
     prepare(next);
     if(!draw(next)){lastFrame=0;return}
     time=next;onFrame(time);
@@ -208,16 +208,11 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     }
   },{rootMargin:"150% 0px"});
   preload.observe(canvas);
-  return function seek(progress,isVisible,reduce){
+  return function seek(progress,isVisible,reduce,atChapterLink){
     const next=progress>.9998?duration:progress*duration;
-    if(reduce)time=next;
+    if(reduce || atChapterLink)time=next;
     else if(next<target-.025)time=Math.min(time,next);
-    else if(Math.abs(next-target)>5 || !visible){
-      const shoulderLink=firstEntry && location.hash==="#shoulder" && Math.abs(next-41.95)<.6;
-      time=next>windowFilm.start && !shoulderLink?Math.max(time,windowFilm.start):next;
-    }
     target=next;visible=isVisible;reduced=reduce;
-    if(visible && (next>0 || !location.hash || location.hash==="#film"))firstEntry=false;
     for(const clip of clips)if(reduced || !visible || document.hidden || !clip.active(time))clip.pause();
     if(!visible||document.hidden){cancelAnimationFrame(raf);raf=0;lastFrame=0;return}
     prepare(time);request();

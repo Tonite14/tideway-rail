@@ -13,6 +13,7 @@
 #gangway-door{position:absolute;top:calc(9.68% - 9.68svh);left:0;pointer-events:none}
 #rain-window,#shoulder{position:absolute;left:0;pointer-events:none}
 #rain-window{top:calc(55.8% - 55.8svh)}
+html:has(#film:target),html:has(#film :target){scroll-behavior:auto}
 #shoulder{top:calc(86.5% - 86.5svh)}
 .phone-room,.screen{position:sticky;top:0;height:100svh;overflow:hidden;isolation:isolate}
 .phone-room>img,.takes,.phone-shadow,.film-shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
