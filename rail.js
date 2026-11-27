@@ -12,9 +12,9 @@ const canvas = document.querySelector("#reel");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const feeds = ["车内监视器　/　04 号车厢", "车内监视器　/　03 号车厢", "车内监视器　/　02 号车厢"];
 const stops = [
-  {name:"汐崎站", en:"SHIOSAKI", image:"station", text:"从木造候车室穿过去就是一号站台。提前十分钟到站，可以在檐下坐一会儿，看列车从松林后面拐进来。", time:"始发站　·　行程起点"},
-  {name:"白岬灯塔", en:"SHIRAMISAKI", image:"lighthouse", text:"下车后沿海崖步道走八分钟，就能到达灯塔脚下。留在车上的旅客，请从左侧车窗欣赏白岬全景。", time:"中途站　·　出发后 18 分钟"},
-  {name:"夕凪港", en:"YUNAGI", image:"harbor", text:"渔船停在老海堤内侧。沿着缆绳和浮标走到堤岸尽头，能看见列车来时经过的那座灯塔。", time:"终点站　·　出发后 42 分钟"}
+  {name:"汐崎站", en:"SHIOSAKI", image:"shiosaki", text:"从木造候车室穿过去就是一号站台。提前十分钟到站，可以在檐下坐一会儿，看列车从松林后面拐进来。", time:"始发站　·　行程起点"},
+  {name:"白岬灯塔", en:"SHIRAMISAKI", image:"cape", text:"下车后沿海崖步道走八分钟，就能到达灯塔脚下。留在车上的旅客，请从左侧车窗欣赏白岬全景。", time:"中途站　·　出发后 18 分钟"},
+  {name:"夕凪港", en:"YUNAGI", image:"yunagi", text:"渔船停在老海堤内侧。沿着缆绳和浮标走到堤岸尽头，能看见列车来时经过的那座灯塔。", time:"终点站　·　出发后 42 分钟"}
 ];
 const runs = [["09:00","09:18","09:42"],["12:30","12:48","13:12"],["16:00","16:18","16:42"]];
 let chosen = null;
@@ -267,7 +267,10 @@ function showScene(scene){
   scene.scrollIntoView({behavior:reduceMotion.matches?"instant":"smooth",block:"start"});
 }
 const delayBoard=document.querySelector(".delay");
-bindSceneTap(document.querySelector(".return-view"),"继续前往到站显示",()=>showScene(delayBoard));
+const crossing=document.querySelector("#crossing"), quay=document.querySelector("#quay");
+bindSceneTap(document.querySelector(".return-view"),"继续前往白岬道口",()=>showScene(crossing));
+bindSceneTap(crossing,"继续前往港边站台",()=>showScene(quay));
+bindSceneTap(quay,"继续前往到站显示",()=>showScene(delayBoard));
 bindSceneTap(delayBoard,"继续前往车内通话",()=>showScene(phone));
 bindSceneTap(phone.firstElementChild,"继续通话",()=>{
   const next=[.5,.92].find(mark=>progress(phone)<mark-.03);

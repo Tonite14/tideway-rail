@@ -70,3 +70,78 @@ dialog{color:var(--ink);border:1px solid #698272;border-radius:6px;background:va
 @media(max-width:620px){.bar{height:63px;gap:12px}.wordmark>svg{width:39px;height:36px}.wordmark{gap:4px}.wordmark b{font-size:20px}.wordmark small{font-size:9px}.bar nav{gap:12px}.bar nav>a{display:none}.bar nav button{font-size:13px}.ticket-button{padding:9px 12px;gap:6px;font-size:13px}.ticket-button .icon{width:17px}.hero{height:620px;max-height:850px;background:#afcbb2}.hero-art{height:62%;top:auto;bottom:0;object-position:72% center}.hero:before{content:"";position:absolute;z-index:-2;inset:0;background:url('assets/coast-mobile.webp') left top/auto 270%}.hero:after{background:linear-gradient(180deg,transparent 27%,#abc9ae 38%,transparent 50%)}.hero-inner{align-items:flex-start}.hero-copy{padding-top:34px}.hero h1{font-size:61px;line-height:1.05;margin:13px 0 12px}.hero-description{font-size:16px}.hero-kicker{font-size:12px}.journey{margin-top:15px;padding:11px 15px;font-size:14px}.print-label{font-size:9px;bottom:11px}.info-inner{min-height:49px;gap:10px;font-size:12px;letter-spacing:0}.info-inner span{gap:5px}.info-inner .icon{width:14px}.info-inner .operation{font-size:12px}.info-inner>i{height:12px}.stops{padding-top:39px}.section-head{display:block}.section-note{margin-top:8px}.postcards{grid-template-columns:1fr;gap:32px}.art{aspect-ratio:1.9}.card-title{margin-top:11px}.card h3{font-size:25px}.section-head h2,.guide h2,.return-view h2{font-size:35px}.guide-grid,.return-grid{grid-template-columns:1fr;gap:35px}.guide-art,.return-view figure{width:96%;margin:auto}.return-view figure{grid-row:1}.guide,.return-view{padding-block:65px}.return-view .mist-time{margin-top:22px}.modal-inner{padding:28px}}
 @media(max-width:360px){.info-inner{gap:7px}.info-inner .operation{font-size:11px}.hero{height:570px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}.card:hover img{transform:none}}
+
+/* Coastal excursion, from the last daylight on the water to the harbor platform. */
+.mast,.stops { color:#272e29 }
+.mast { background:#f5f3eb;border-color:#d1d1c5 }
+.bar .ticket-button { background:transparent;color:#343c34;border:1px solid #7d8376;border-radius:2px }
+.bar .ticket-button:hover { background:#e3e4d9 }
+.hero { height:clamp(530px,47vw,780px);background:#23322e }
+.hero:before { content:none }
+.hero:after {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,#08131169,transparent 66%),linear-gradient(0deg,#07100fe0,transparent 52%);
+}
+.hero-art { inset:0;width:100%;height:100%;object-position:55% 50% }
+.hero-inner { align-items:flex-end }
+.hero-copy { padding:0 0 clamp(38px,4.6vw,84px);color:#fff9e9 }
+.hero-kicker { font:500 14px/1.5 var(--serif);color:#ede9d8;letter-spacing:.16em }
+.hero-kicker>span { width:30px;height:1px;background:#dfc49b }
+.hero h1 { color:#fff9eb;font-weight:500;font-size:clamp(57px,5.3vw,90px);line-height:1.1;letter-spacing:.035em;text-shadow:0 2px 18px #07141066;margin:14px 0 }
+.hero h1 br { display:none }
+.hero h1 span { color:inherit }
+.hero-description { color:#e6e5d9;font-size:16px;font-weight:400 }
+.journey,.journey:hover { padding:4px 0 6px;margin-top:20px;background:transparent;box-shadow:none;border-radius:0;border-bottom:1px solid #dfd7bc;color:#fff9e9;font-weight:400 }
+.rail-info { color:#353e37;background:#ecece1;border-bottom:1px solid #c4c7b9 }
+.info-inner .icon { color:#647462 }
+.info-inner .operation em { background:#647961 }
+.stops { padding-block:clamp(60px,7vw,115px) }
+.stops .kicker,.guide .kicker { color:#746246;font-weight:400;font-size:11px;letter-spacing:.2em }
+.section-head { margin-bottom:32px }
+.section-head h2,.guide h2,.return-view h2,.wayside h2 { font-family:var(--serif);font-weight:500;letter-spacing:.04em }
+.postcards { gap:clamp(18px,2.5vw,40px) }
+.card .art { border-radius:0;aspect-ratio:1.52;background:#b3b4a5 }
+.card-title { border-top:1px solid #c7c8b9;padding-top:13px;margin-top:16px }
+.card h3 { font-weight:500 }
+.card p,.section-note { color:#586054 }
+.guide { background:#e4e4d7 }
+.guide-grid { grid-template-columns:1.22fr 1fr;gap:7vw }
+.guide-art,.return-view figure { width:100%;padding:0;border:0;transform:none;box-shadow:none;background:transparent }
+.guide-art img,.return-view figure img { aspect-ratio:1.55;filter:none }
+.guide-art div,.return-view figcaption { padding:9px 0 0;font:12px/1.6 var(--serif);letter-spacing:.08em }
+.return-view { background:linear-gradient(#e4e4d7 0%,#b5beb4 43%,#738684 100%);color:#1c2d2b }
+.return-view .kicker,.return-view figcaption { color:#273a36 }
+.return-view .mist-time { margin-top:24px }
+.wayside { position:relative;touch-action:manipulation;padding:clamp(80px,9vw,150px) 0 }
+.wayside-grid { display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:8vw }
+.wayside figure img { width:100%;height:auto;aspect-ratio:1.51;display:block }
+.crossing { background:linear-gradient(#738684,#425956 64%,#344846);color:#fffff0 }
+.quay { background:linear-gradient(#344846,#192725 82%,#15201e);color:#efeee2 }
+.quay .wayside-copy { order:-1 }
+.wayside-copy { max-width:28em }
+.wayside-time { display:flex;gap:1.1em;align-items:baseline;color:#ede5d3;font:13px/1.6 var(--serif);letter-spacing:.14em }
+.wayside-time time { font:15px var(--mono) }
+.wayside h2 { font-size:clamp(34px,3.1vw,54px);margin:14px 0 18px }
+.wayside-copy>p:last-child { line-height:2;color:#e2e7dd }
+.delay { background:linear-gradient(#15201e,#151e1c 45%,#0a100f) }
+@media(min-width:701px) and (max-width:1000px){
+  .hero-art { object-position:85% center }
+}
+@media(max-width:700px){
+  .hero { height:clamp(450px,72svh,650px) }
+  .hero:after { background:linear-gradient(0deg,#08110ff5, #08110f95 24%,transparent 58%) }
+  .hero-copy { padding-bottom:29px }
+  .hero h1 { font-size:clamp(38px,8.8vw,59px);margin:10px 0 }
+  .hero-description { font-size:14px;letter-spacing:.02em }
+  .hero-kicker { font-size:12px }
+  .journey { margin-top:13px }
+  .stops { padding-block:52px }
+  .postcards { grid-template-columns:1fr;gap:40px }
+  .card .art { aspect-ratio:1.57 }
+  .guide-grid,.return-grid,.wayside-grid { grid-template-columns:1fr;gap:28px }
+  .wayside,.return-view { padding:65px 0 90px }
+  .quay .wayside-copy { order:0 }
+  .guide-art,.return-view figure { margin:0 }
+  .return-view figure { grid-row:1 }
+  .wayside h2 { margin:8px 0 10px }
+}
