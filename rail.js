@@ -12,7 +12,7 @@ const canvas = document.querySelector("#reel");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const feeds = ["车内监视器　/　04 号车厢", "车内监视器　/　03 号车厢", "车内监视器　/　02 号车厢"];
 const stops = [
-  {name:"汐崎站", en:"SHIOSAKI", image:"shiosaki", text:"从木造候车室穿过去就是一号站台。提前十分钟到站，可以在檐下坐一会儿，看列车从松林后面拐进来。", time:"始发站　·　行程起点"},
+  {name:"汐崎站", en:"SHIOSAKI", image:"station-spread", text:"从木造候车室穿过去就是一号站台。提前十分钟到站，可以在檐下坐一会儿，看列车从松林后面拐进来。", time:"始发站　·　行程起点"},
   {name:"白岬灯塔", en:"SHIRAMISAKI", image:"cape", text:"下车后沿海崖步道走八分钟，就能到达灯塔脚下。留在车上的旅客，请从左侧车窗欣赏白岬全景。", time:"中途站　·　出发后 18 分钟"},
   {name:"夕凪港", en:"YUNAGI", image:"yunagi", text:"渔船停在老海堤内侧。沿着缆绳和浮标走到堤岸尽头，能看见列车来时经过的那座灯塔。", time:"终点站　·　出发后 42 分钟"}
 ];
@@ -216,9 +216,23 @@ const seekReel=createRailReel(canvas,t=>{
   if(mixAudio() && filmVisible)playCrossing(filmCues,previousFilm,t,.42);
   previousFilm=t;
 },()=>{finaleUnavailable=true;ticketFooter.hidden=false});
+const harborView=document.querySelector(".harbor-view");
+const harborSequence=harborView.parentElement;
+function updateHarborView(){
+  const box=harborSequence.getBoundingClientRect();
+  const h=harborView.clientHeight;
+  if(!h || box.top>=innerHeight || box.bottom<=0)return;
+  const distance=-box.top/h;
+  const pullback=ramp(distance,-.1,1.0);
+  const receiver=ramp(-phone.getBoundingClientRect().top/h+1,.04,.94);
+  harborView.style.setProperty("--entry",ramp(-distance,0,1));
+  harborView.style.setProperty("--window-scale",reduceMotion.matches?1:1.42-.42*pullback);
+  harborView.style.setProperty("--receiver",receiver);
+}
 let scheduled=false;
 function updateScene(){
   scheduled=false;
+  updateHarborView();
   const ph=progress(phone),p=progress(film);
   const phonePosition=clamp((ph-.07)/.86)*2;
   phoneBeats.forEach((el,i)=>{
