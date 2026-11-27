@@ -9,6 +9,7 @@ function paceFilmScroll(film, screen, motionPreference, playbackTime, unavailabl
   let chapterHash = "";
   let chapterSeek = false;
   let ticketPosition = null;
+  let tapTime = 0;
 
   function bounds() {
     const rect = film.getBoundingClientRect();
@@ -20,6 +21,7 @@ function paceFilmScroll(film, screen, motionPreference, playbackTime, unavailabl
     cancelAnimationFrame(frame);
     frame = previousTick = 0;
     destination = cursor = accepted = window.scrollY;
+    tapTime = 0;
   }
   function write(y) {
     cursor = y;
@@ -139,6 +141,29 @@ function paceFilmScroll(film, screen, motionPreference, playbackTime, unavailabl
   motionPreference.addEventListener("change", cancel);
   recognizeChapter();
   return {
+    progressForPlayback(progress) {
+      return Math.max(progress, tapTime / RAIL_FILM_SECONDS);
+    },
+    tapForward() {
+      const box = bounds();
+      const time = playbackTime();
+      if (time >= RAIL_FILM_SECONDS || unavailable()) {
+        document.querySelector("footer").scrollIntoView({behavior: motionPreference.matches ? "instant" : "smooth"});
+        return;
+      }
+      const position = Math.max(0, (window.scrollY-box.top) / box.span * RAIL_FILM_SECONDS);
+      if (motionPreference.matches) {
+        const stills = [2,4.9,8,12.4,15,17.5,20.1,27.9,32.5,38.8,42.5,44.6,45.9,47,RAIL_FILM_SECONDS];
+        const next = stills.find(end => end > position+.08) ?? RAIL_FILM_SECONDS;
+        window.scrollTo({top: box.top + box.span * next / RAIL_FILM_SECONDS, behavior:"instant"});
+        return;
+      }
+      const requested = Math.max(time-.03, position, tapTime);
+      const boundary = RAIL_CHAPTER_ENDS.find(end => end > requested) ?? RAIL_FILM_SECONDS;
+      tapTime = Math.min(RAIL_FILM_SECONDS, boundary+.12);
+      const to = box.top + box.span*tapTime/RAIL_FILM_SECONDS;
+      advance(Math.max(destination, to), box);
+    },
     consumeChapterLink() {
       const jump = chapterSeek;
       chapterSeek = false;

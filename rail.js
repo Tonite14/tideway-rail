@@ -86,7 +86,10 @@ function makeAmbience(){
   const effects=ctx.createGain();
   effects.gain.value=0;
   effects.connect(ctx.destination);
-  return {ctx,master,filter,hum,effects,noise,rainGain,enabled:false,mix:new Map()};
+  const reflection=ctx.createDelay(.1),wall=ctx.createBiquadFilter(),returnLevel=ctx.createGain();
+  reflection.delayTime.value=.054;wall.type="lowpass";wall.frequency.value=1450;returnLevel.gain.value=.27;
+  reflection.connect(wall);wall.connect(returnLevel);returnLevel.connect(effects);
+  return {ctx,master,filter,hum,effects,reflection,noise,rainGain,enabled:false,mix:new Map()};
 }
 function setSound(on){
   sound.enabled=on;
@@ -126,7 +129,8 @@ const filmCues=[
   [14.94,"step",-.12,.48], [15.10,"water",-.12,.26], [16.02,"step",.09,.33],
   [17.51,"metal",.26,.19], [18.69,"cloth",.53,.47],
   [19.65,"metal",.65,.35], [20.8,"metal",.62,.19], [22.1,"metal",.59,.10],
-  [42.45,"cloth",.77,.20], [45.42,"cloth",.72,.27], [46.26,"step",.18,.31], [46.41,"cloth",.42,.20]
+  [42.45,"cloth",.77,.20], [45.42,"cloth",.72,.27], [45.91,"fiber",.72,.18],
+  [46.26,"step",.18,.31], [46.41,"scuff",.42,.32]
 ];
 function foley(kind,pan,level){
   const {ctx,effects,noise}=sound;
@@ -134,7 +138,7 @@ function foley(kind,pan,level){
   const tonal=kind==="ring"||kind==="metal"||kind==="step";
   const src=tonal?ctx.createOscillator():ctx.createBufferSource();
   const filter=ctx.createBiquadFilter(),gain=ctx.createGain(),ear=ctx.createStereoPanner?.()||ctx.createGain();
-  const duration={ring:.38,door:.73,step:.22,metal:.65,creak:.9,water:.16,cloth:.54}[kind];
+  const duration={ring:.38,door:.73,step:.22,metal:.65,creak:.9,water:.16,cloth:.54,fiber:.11,scuff:.33}[kind];
   if(tonal){
     const pitch={ring:661,metal:1260,step:155}[kind];
     src.type=kind==="metal"?"sine":"triangle";
@@ -142,7 +146,7 @@ function foley(kind,pan,level){
     src.frequency.exponentialRampToValueAtTime(kind==="step"?68:pitch*.96,t+duration);
   }else{src.buffer=noise;src.loop=true;}
   filter.type=tonal?"lowpass":"bandpass";
-  filter.frequency.setValueAtTime({ring:1400,metal:2300,step:750,door:580,creak:920,water:1800,cloth:1450}[kind],t);
+  filter.frequency.setValueAtTime({ring:1400,metal:2300,step:750,door:580,creak:920,water:1800,cloth:1450,fiber:2650,scuff:950}[kind],t);
   if(!tonal) filter.frequency.exponentialRampToValueAtTime(kind==="water"?520:170,t+duration);
   const peak=level*(tonal ? .78 : 2.1);
   gain.gain.setValueAtTime(.0001,t);
@@ -150,8 +154,20 @@ function foley(kind,pan,level){
   gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
   if(ear.pan)ear.pan.value=pan;
   src.connect(filter);filter.connect(gain);gain.connect(ear);ear.connect(effects);
+  if(["metal","door","creak","step"].includes(kind))ear.connect(sound.reflection);
+  if(kind==="step"){
+    // The sole hits the boards before the lower carriage resonance dies away.
+    const sole=ctx.createBufferSource(),attack=ctx.createGain(),surface=ctx.createBiquadFilter();
+    sole.buffer=noise;surface.type="bandpass";surface.frequency.value=650+level*1800;
+    attack.gain.setValueAtTime(.001,t);attack.gain.exponentialRampToValueAtTime(level*.78,t+.008);
+    attack.gain.exponentialRampToValueAtTime(.001,t+.095);
+    sole.connect(surface);surface.connect(attack);attack.connect(ear);
+    sole.onended=()=>{sole.disconnect();surface.disconnect();attack.disconnect()};
+    sole.start(t,Math.random());sole.stop(t+.105);
+  }
   src.onended=()=>[src,filter,gain,ear].forEach(node=>node.disconnect());
-  src.start(t);src.stop(t+duration+.02);
+  if(tonal)src.start(t);else src.start(t,Math.random()*2);
+  src.stop(t+duration+.02);
 }
 function playCrossing(cues,previous,current,maxStep=.13){
   if(previous===null || current<=previous || current-previous>maxStep)return;
@@ -193,7 +209,7 @@ const seekReel=createRailReel(canvas,t=>{
   screen.style.setProperty("--instruments",overlay);
   film.querySelector(".film-base").setAttribute("aria-hidden",String(silent));
   film.querySelector(".feed-top").setAttribute("aria-hidden",String(silent));
-  feedLabel.textContent=feeds[stage];
+  if(feedLabel.textContent!==feeds[stage])feedLabel.textContent=feeds[stage];
   cars.forEach((car,i)=>car.classList.toggle("lit",i===stage));
   const description=t<4.6?"远处门后的身影":t<11.35?"一只手握住门沿，将连接门慢慢推开":t<14.1?"黑色制服的人跨过门槛，从椅背后一步步走近":t<16.39?"皮鞋落进过道里的浅水，后脚跟随即离地":t<19.48?"手指压住椅背扶手，湿外套从镜头前擦过":t<26.8?"吊环还在摆动，前方的车厢渐渐暗下去":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
   if(canvas.getAttribute("aria-label")!==description)canvas.setAttribute("aria-label",description);
@@ -217,11 +233,50 @@ function updateScene(){
   filmVisible=rect.top<innerHeight && rect.bottom>0;
   storyVisible=document.querySelector("#guide").getBoundingClientRect().top<innerHeight && rect.bottom>0;
   phoneProgress=ph;
-  seekReel(p,filmVisible,reduceMotion.matches,filmScroll.consumeChapterLink());
+  seekReel(filmScroll.progressForPlayback(p),filmVisible,reduceMotion.matches,filmScroll.consumeChapterLink());
   if(mixAudio() && !filmVisible)playCrossing(phoneCues,previousPhone,ph);
   previousPhone=ph;
 }
 function queueScene(){if(!scheduled){scheduled=true;requestAnimationFrame(updateScene)}}
+function bindSceneTap(scene, label, next) {
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="scene-next";
+  button.setAttribute("aria-label",label);
+  button.title=label;
+  button.textContent="↓";
+  scene.append(button);
+  let start=null, dragged=false;
+  scene.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary){dragged=true;return}
+    start=[e.clientX,e.clientY];dragged=false;
+  });
+  scene.addEventListener("pointermove",e=>{
+    if(start && Math.hypot(e.clientX-start[0],e.clientY-start[1])>10)dragged=true;
+  });
+  scene.addEventListener("pointerup",()=>{start=null});
+  scene.addEventListener("pointercancel",()=>{start=null;dragged=true});
+  scene.addEventListener("click",e=>{
+    if(e.defaultPrevented || e.button!==0 || e.ctrlKey || e.metaKey || (e.detail && dragged))return;
+    if(e.target.closest("a,button,select,input") && !button.contains(e.target))return;
+    if(!button.contains(e.target) && window.getSelection()?.toString())return;
+    next();
+  });
+}
+function showScene(scene){
+  scene.scrollIntoView({behavior:reduceMotion.matches?"instant":"smooth",block:"start"});
+}
+const delayBoard=document.querySelector(".delay");
+bindSceneTap(document.querySelector(".return-view"),"继续前往到站显示",()=>showScene(delayBoard));
+bindSceneTap(delayBoard,"继续前往车内通话",()=>showScene(phone));
+bindSceneTap(phone.firstElementChild,"继续通话",()=>{
+  const next=[.5,.92].find(mark=>progress(phone)<mark-.03);
+  if(next===undefined){showScene(film);return}
+  const rect=phone.getBoundingClientRect();
+  const top=scrollY+rect.top+next*(rect.height-phone.firstElementChild.clientHeight);
+  window.scrollTo({top,behavior:reduceMotion.matches?"instant":"smooth"});
+});
+bindSceneTap(screen,"继续观看或前往票根",()=>{filmScroll.tapForward();queueScene()});
 window.addEventListener("scroll",queueScene,{passive:true});window.addEventListener("resize",queueScene);
 reduceMotion.addEventListener("change",queueScene);
 document.addEventListener("visibilitychange",updateScene);

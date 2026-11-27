@@ -1,5 +1,6 @@
 /* Compose the filmed inserts and carriage plates in a shared 832 × 466 frame. */
 const RAIL_FILM_SECONDS = 48.5;
+const RAIL_CHAPTER_ENDS = [4.6, 11.8, 25, RAIL_FILM_SECONDS];
 const WINDOW_REVEAL_SECONDS = 38.4;
 function filmRateAt(seconds) {
   return seconds < WINDOW_REVEAL_SECONDS ? 1.5 : 1.8;
@@ -7,7 +8,7 @@ function filmRateAt(seconds) {
 function createRailReel(canvas, onFrame, onMediaFailure) {
   const ctx = canvas.getContext("2d", {alpha:false});
   const width = 832, height = 466, duration = RAIL_FILM_SECONDS;
-  const stops = [4.6, 11.8, 25, duration];
+  const stops = RAIL_CHAPTER_ENDS;
   const plates = {}, parts = {};
   const requests=new Map();
   const saveData=navigator.connection?.saveData===true;
@@ -144,6 +145,36 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     ctx.save();ctx.globalAlpha=unit(amount);ctx.fillStyle="#020506";
     ctx.fillRect(0,0,width,height);ctx.restore();
   }
+  // A passing wall is transmitted through the pane. Its perspective converges
+  // toward the far window jamb; the reflected aisle and sill stay in the carriage.
+  let tunnelLayer;
+  function tunnelOutside(t){
+    const age=t-windowFilm.start;
+    const wall=plates["tunnel-wall"];
+    if(!wall || age<0 || age>=10.6)return;
+    const exposure=ease(age,.3,2.0)*(1-ease(age,8.75,10.6));
+    if(!tunnelLayer){
+      const surface=document.createElement("canvas");
+      surface.width=660;surface.height=height;
+      tunnelLayer=surface.getContext("2d",{alpha:false});
+    }
+    const across=x=>720*(x-170)/(x+230);
+    const offset=wall.naturalWidth-434-age*72;
+    for(let x=172;x<832;x+=12){
+      const sx=across(x), sw=across(x+12)-sx;
+      const top=-30-(x-172)*.46, bottom=305+(x-172)*.34;
+      tunnelLayer.drawImage(wall,offset+sx,0,sw,wall.naturalHeight,x-172,top,12,bottom-top);
+    }
+    // Blend once after projection so fractional mobile zoom cannot expose strip edges.
+    ctx.save();
+    ctx.beginPath();ctx.moveTo(189,0);ctx.lineTo(832,0);ctx.lineTo(832,381);
+    ctx.quadraticCurveTo(745,385,632,427);ctx.lineTo(205,301);
+    ctx.quadraticCurveTo(176,293,175,250);ctx.lineTo(174,38);ctx.closePath();ctx.clip();
+    ctx.globalCompositeOperation="screen";
+    ctx.globalAlpha=.52*exposure;
+    ctx.drawImage(tunnelLayer.canvas,172,0);
+    ctx.restore();
+  }
   function draw(t){
     if(!ctx)return false;
     const clip=t>=windowFilm.start?windowFilm:approach.active(t)?approach:threshold.active(t)?threshold:null;
@@ -168,7 +199,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     if(t>=approach.start && t<26.8){
       passage(t);blackout(.99*ease(t,23.8,26.65));
     }
-    if(t>=windowFilm.start)windowFilm.paint(t);
+    if(t>=windowFilm.start){windowFilm.paint(t);tunnelOutside(t)}
     canvas.classList.add("has-frame");
     return true;
   }
@@ -182,6 +213,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     if(visible)draw(time);
   }
   function prepare(t){
+    if(t>=windowFilm.start-2.4 && t<windowFilm.start+10.6)loadPlate("tunnel-wall");
     if(t<threshold.start)loadPlate("carriage","carriage-fast");
     for(const clip of clips){
       if(t>=clip.start-2.4 && t<clip.start+clip.length){
@@ -195,7 +227,8 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
   }
   function tick(now){
     raf=0;if(!visible||document.hidden)return;
-    if(lastFrame && now-lastFrame<30){raf=requestAnimationFrame(tick);return}
+    // At 1.8× a 24 fps insert presents over 43 source frames per second.
+    if(lastFrame && now-lastFrame<15){raf=requestAnimationFrame(tick);return}
     const dt=lastFrame?Math.min(.12,(now-lastFrame)/1000):0;lastFrame=now;
     const limit=stops.find(end=>target<end)??duration;
     const next=reduced?target:Math.min(limit,time+dt*filmRateAt(time));
