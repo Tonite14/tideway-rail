@@ -175,8 +175,13 @@ function mixAudio(){
   target(sound.hum.frequency,filmVisible?98:108,.20);
   return audible;
 }
+const ticketFooter=document.querySelector("footer");
+ticketFooter.hidden=true;
+let finaleUnavailable=false;
 const seekReel=createRailReel(canvas,t=>{
   filmTime=t;
+  const ticketLocked=t<48.5 && !finaleUnavailable;
+  if(ticketFooter.hidden!==ticketLocked)ticketFooter.hidden=ticketLocked;
   const stage=t<4.6?0:t<11.8?1:2;
   const silent=t>=24;
   screen.classList.toggle("silent",silent);
@@ -191,7 +196,7 @@ const seekReel=createRailReel(canvas,t=>{
   if(canvas.getAttribute("aria-label")!==description)canvas.setAttribute("aria-label",description);
   if(mixAudio() && filmVisible)playCrossing(filmCues,previousFilm,t,.42);
   previousFilm=t;
-});
+},()=>{finaleUnavailable=true;ticketFooter.hidden=false});
 let scheduled=false;
 function updateScene(){
   scheduled=false;
@@ -202,6 +207,7 @@ function updateScene(){
     el.setAttribute("aria-hidden",String(i!==Math.round(phonePosition)));
   });
   const rect=film.getBoundingClientRect();
+  if(rect.top>=innerHeight && !finaleUnavailable)ticketFooter.hidden=true;
   filmVisible=rect.top<innerHeight && rect.bottom>0;
   storyVisible=document.querySelector("#guide").getBoundingClientRect().top<innerHeight && rect.bottom>0;
   phoneProgress=ph;
@@ -213,5 +219,11 @@ function queueScene(){if(!scheduled){scheduled=true;requestAnimationFrame(update
 window.addEventListener("scroll",queueScene,{passive:true});window.addEventListener("resize",queueScene);
 reduceMotion.addEventListener("change",queueScene);
 document.addEventListener("visibilitychange",updateScene);
-document.querySelector("#restart").onclick=e=>{e.preventDefault();if(sound)setSound(false);window.scrollTo({top:0,behavior:"instant"});document.querySelector(".wordmark").focus({preventScroll:true});};
+document.querySelector("#restart").onclick=e=>{
+  e.preventDefault();
+  if(sound)setSound(false);
+  if(!finaleUnavailable)ticketFooter.hidden=true;
+  window.scrollTo({top:0,behavior:"instant"});
+  document.querySelector(".wordmark").focus({preventScroll:true});
+};
 updateScene();

@@ -9,6 +9,7 @@
 .intercom,.film{position:relative;background:#090e0d;color:#ebe8d7}
 .intercom{height:270svh}
 .film{height:645svh}
+.film .screen{height:100dvh}
 #gangway-door{position:absolute;top:calc(9.68% - 9.68svh);left:0;pointer-events:none}
 #rain-window,#shoulder{position:absolute;left:0;pointer-events:none}
 #rain-window{top:calc(55.8% - 55.8svh)}
@@ -42,7 +43,8 @@
 @media(max-aspect-ratio:3/4){
   .takes{top:13%;height:58%;bottom:auto}
   .takes::after{content:"";position:absolute;inset:-1px 0;pointer-events:none;background:linear-gradient(#090e0d,transparent 10%,transparent 90%,#090e0d)}
-  .silent .takes{top:50%;height:min(68svh,131vw);transform:translateY(-50%)}
+  .silent .takes{top:50%;height:min(66dvh,100vw);transform:translateY(-50%)}
+  .silent .takes::after{background:linear-gradient(#090e0d,transparent 4%,transparent 96%,#090e0d)}
 }
 .film-shade{background:linear-gradient(180deg,#080d0c7a 0%,transparent 18%,transparent 49%,#05080749 67%,#050706eb 100%)}
 
