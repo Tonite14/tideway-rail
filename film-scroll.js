@@ -8,6 +8,7 @@ function paceFilmScroll(film, screen, motionPreference, playbackTime, unavailabl
   let touch = null;
   let chapterHash = "";
   let chapterSeek = false;
+  let ticketPosition = null;
 
   function bounds() {
     const rect = film.getBoundingClientRect();
@@ -29,8 +30,7 @@ function paceFilmScroll(film, screen, motionPreference, playbackTime, unavailabl
     return !motionPreference.matches && !unavailable() && !document.hidden;
   }
   function intercept(from, to, box) {
-    return enabled() && to > from && to > box.top &&
-      (from < box.end - 1 || playbackTime() < RAIL_FILM_SECONDS);
+    return enabled() && playbackTime() < RAIL_FILM_SECONDS && to > from && to > box.top;
   }
   function step(now) {
     frame = 0;
@@ -38,16 +38,18 @@ function paceFilmScroll(film, screen, motionPreference, playbackTime, unavailabl
     const {top, span, end} = bounds();
     const seconds = Math.min(.1, Math.max(0, now - previousTick) / 1000);
     previousTick = now;
-    const pixelsPerSecond = span / RAIL_FILM_SECONDS;
+    const pixelsPerFilmSecond = span / RAIL_FILM_SECONDS;
+    const position = (cursor - top) / pixelsPerFilmSecond;
+    const speed = pixelsPerFilmSecond * filmRateAt(position);
     // Allow enough lead to cross the next chapter boundary, even on rounded scroll positions.
-    const buffered = top + (playbackTime() + .12) * pixelsPerSecond;
-    const next = Math.min(destination, end, buffered, cursor + seconds * pixelsPerSecond);
+    const buffered = top + (playbackTime() + .12) * pixelsPerFilmSecond;
+    const next = Math.min(destination, end, buffered, cursor + seconds * speed);
     if (next > cursor) write(next);
     if (cursor + .01 < Math.min(destination, end)) frame = requestAnimationFrame(step);
   }
   function advance(to, box) {
     if (accepted < box.top) write(box.top);
-    destination = Math.min(box.end, Math.max(cursor, to));
+    destination = Math.max(cursor, to);
     if (!frame) {
       previousTick = performance.now();
       frame = requestAnimationFrame(step);
@@ -75,22 +77,37 @@ function paceFilmScroll(film, screen, motionPreference, playbackTime, unavailabl
   }
   function nativeScroll() {
     if (recognizeChapter()) { cancel(); return; }
+    if (restoreTicketOnResize()) return;
     const y = window.scrollY;
     if (y === accepted) return;
     const box = bounds();
+    if (ticketPosition) {
+      ticketPosition = y >= box.end - 1 ? {end: box.end, offset: Math.max(0, y - box.end)} : null;
+    }
     if (!intercept(accepted, y, box)) { cancel(); return; }
     // Scrollbar drags and momentum that began above the sticky screen can bypass input events.
     write(Math.max(cursor, box.top));
     advance(Math.max(y, destination), box);
   }
+  function restoreTicketOnResize() {
+    if (!ticketPosition) return false;
+    const {end} = bounds();
+    if (Math.abs(end - ticketPosition.end) < 1) return false;
+    // Mobile viewport changes move the end of the sticky section beneath a stationary reader.
+    write(end + ticketPosition.offset);
+    cancel();
+    ticketPosition = {end, offset: Math.max(0, accepted - end)};
+    return true;
+  }
   window.addEventListener("scroll", nativeScroll, {passive: true});
+  window.addEventListener("resize", restoreTicketOnResize);
   window.addEventListener("wheel", event => {
     if (!event.cancelable || event.ctrlKey || event.defaultPrevented || document.querySelector("dialog[open]")) return;
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
     if (input(event.deltaY * unit)) event.preventDefault();
   }, {passive: false});
   window.addEventListener("touchstart", event => {
-    cancel();
+    if (event.touches.length !== 1) cancel();
     touch = event.touches.length === 1 ? {y: event.touches[0].clientY, held: false} : null;
   }, {passive: true});
   window.addEventListener("touchmove", event => {
@@ -121,9 +138,22 @@ function paceFilmScroll(film, screen, motionPreference, playbackTime, unavailabl
   document.addEventListener("visibilitychange", cancel);
   motionPreference.addEventListener("change", cancel);
   recognizeChapter();
-  return () => {
-    const jump = chapterSeek;
-    chapterSeek = false;
-    return jump;
+  return {
+    consumeChapterLink() {
+      const jump = chapterSeek;
+      chapterSeek = false;
+      return jump;
+    },
+    finish() {
+      const {top, end} = bounds();
+      if (!enabled() || window.scrollY < top - 1 || window.scrollY > end + 1) return;
+      const overflow = Math.max(0, destination - end);
+      cancel();
+      // The pinned screen is already black. Collapse the unused scroll distance in place.
+      write(end);
+      destination = accepted;
+      ticketPosition = {end, offset: 0};
+      if (overflow > 0) window.scrollBy({top: overflow, behavior: "smooth"});
+    }
   };
 }

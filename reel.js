@@ -1,5 +1,9 @@
 /* Compose the filmed inserts and carriage plates in a shared 832 × 466 frame. */
 const RAIL_FILM_SECONDS = 48.5;
+const WINDOW_REVEAL_SECONDS = 38.4;
+function filmRateAt(seconds) {
+  return seconds < WINDOW_REVEAL_SECONDS ? 1.5 : 1.8;
+}
 function createRailReel(canvas, onFrame, onMediaFailure) {
   const ctx = canvas.getContext("2d", {alpha:false});
   const width = 832, height = 466, duration = RAIL_FILM_SECONDS;
@@ -82,6 +86,8 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
       },
       pause(){if(!video.paused)video.pause()},
       paint(t){
+        const rate=filmRateAt(t);
+        if(video.playbackRate!==rate)video.playbackRate=rate;
         const seconds=Math.max(0,Math.min(t-start,length-1/24));
         const drift=seconds-video.currentTime;
         const playable=video.readyState>=2 && !video.error;
@@ -192,7 +198,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     if(lastFrame && now-lastFrame<30){raf=requestAnimationFrame(tick);return}
     const dt=lastFrame?Math.min(.12,(now-lastFrame)/1000):0;lastFrame=now;
     const limit=stops.find(end=>target<end)??duration;
-    const next=reduced?target:Math.min(limit,time+dt);
+    const next=reduced?target:Math.min(limit,time+dt*filmRateAt(time));
     prepare(next);
     if(!draw(next)){lastFrame=0;return}
     time=next;onFrame(time);

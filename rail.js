@@ -178,11 +178,13 @@ function mixAudio(){
 const ticketFooter=document.querySelector("footer");
 ticketFooter.hidden=true;
 let finaleUnavailable=false;
-const consumeChapterLink=paceFilmScroll(film,screen,reduceMotion,()=>filmTime,()=>finaleUnavailable);
+const filmScroll=paceFilmScroll(film,screen,reduceMotion,()=>filmTime,()=>finaleUnavailable);
 const seekReel=createRailReel(canvas,t=>{
+  const justFinished=t>=RAIL_FILM_SECONDS && filmTime<RAIL_FILM_SECONDS;
   filmTime=t;
   const ticketLocked=t<RAIL_FILM_SECONDS && !finaleUnavailable;
   if(ticketFooter.hidden!==ticketLocked)ticketFooter.hidden=ticketLocked;
+  if(justFinished)filmScroll.finish();
   const stage=t<4.6?0:t<11.8?1:2;
   const silent=t>=24;
   screen.classList.toggle("silent",silent);
@@ -208,11 +210,14 @@ function updateScene(){
     el.setAttribute("aria-hidden",String(i!==Math.round(phonePosition)));
   });
   const rect=film.getBoundingClientRect();
-  if(rect.top>=innerHeight && !finaleUnavailable)ticketFooter.hidden=true;
+  if(rect.top>=innerHeight){
+    filmTime=0;
+    if(!finaleUnavailable)ticketFooter.hidden=true;
+  }
   filmVisible=rect.top<innerHeight && rect.bottom>0;
   storyVisible=document.querySelector("#guide").getBoundingClientRect().top<innerHeight && rect.bottom>0;
   phoneProgress=ph;
-  seekReel(p,filmVisible,reduceMotion.matches,consumeChapterLink());
+  seekReel(p,filmVisible,reduceMotion.matches,filmScroll.consumeChapterLink());
   if(mixAudio() && !filmVisible)playCrossing(phoneCues,previousPhone,ph);
   previousPhone=ph;
 }
