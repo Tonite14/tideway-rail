@@ -49,13 +49,13 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
       request();
     };
     img.onerror=()=>{
-      if(name==="carriage" || name==="empty-aisle")onMediaFailure();
+      if(name==="empty-aisle")onMediaFailure();
       for(const clip of clips)if(name===clip.previewName)clip.checkFailure();
       setTimeout(()=>{requests.delete(name);if(visible)prepare(time)},3500);
     };
     img.src="assets/"+file+".webp";
   }
-  function makeClip(name,start,length,columns=5,rows=4){
+  function makeClip(name,start,length,columns=8,rows=8){
     const video=document.createElement("video");
     video.muted=true;
     video.playsInline=true;
@@ -103,7 +103,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
             (!reduced && nativeShown && Math.abs(drift)<.24))){
           ctx.drawImage(video,0,0,width,height);
           nativeShown=true;
-        }else{
+        }else if(plates[preview]){
           const sheet=plates[preview],w=sheet.naturalWidth/columns,h=sheet.naturalHeight/rows;
           const i=Math.round(unit(seconds/(length-1/24))*(columns*rows-1));
           ctx.drawImage(sheet,(i%columns)*w,Math.floor(i/columns)*h,w,h,0,0,width,height);
@@ -116,10 +116,11 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
       }
     };
   }
-  const threshold=makeClip("door",4.15,173/24);
-  const approach=makeClip("approach",11.35,195/24);
+  const wide=makeClip("carriage-wide",0,4.15,8,4);
+  const threshold=makeClip("door-cinema",4.15,173/24);
+  const approach=makeClip("approach-cinema",11.35,195/24);
   const windowFilm=makeClip("rain-window",26.8,521/24,8,16);
-  const clips=[threshold,approach,windowFilm];
+  const clips=[wide,threshold,approach,windowFilm];
 
   // Each pivot is attached to the same receding rail. Impulses move from the
   // far straps to the near ones and decay on the playback clock after contact.
@@ -201,9 +202,8 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
   }
   function draw(t){
     if(!ctx)return false;
-    const clip=t>=windowFilm.start?windowFilm:approach.active(t)?approach:threshold.active(t)?threshold:null;
+    const clip=t>=windowFilm.start?windowFilm:approach.active(t)?approach:threshold.active(t)?threshold:wide.active(t)?wide:null;
     if(clip && !clip.ready(t))return false;
-    if(t<threshold.start && !plates.carriage)return false;
     if(t>=approach.start+approach.length && t<windowFilm.start && !plates["empty-aisle"])return false;
     const viewW=canvas.width,viewH=canvas.height;
     const ratio=Math.max(viewW/width,viewH/height);
@@ -214,11 +214,13 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     positionCamera(t,ratio,viewW,viewH,framing);
     ctx.fillStyle="#080d0c";ctx.fillRect(0,0,width,height);
     for(const clip of clips)if(!clip.active(t))clip.pause();
-    if(t<4.65 && plates.carriage){
-      ctx.save();closeUp(1+.14*ease(t,0,4.65),415,207);plate("carriage");ctx.restore();
+    if(t<threshold.start){
+      wide.paint(t);
+      blackout(.17*ease(t,4.01,threshold.start));
     }
     if(t>=threshold.start && t<approach.start){
-      ctx.save();ctx.globalAlpha=plates.carriage?ease(t,threshold.start,4.65):1;threshold.paint(t);ctx.restore();
+      threshold.paint(t);
+      blackout(.17*(1-ease(t,threshold.start,4.36)));
     }
     if(t>=approach.start && t<26.8){
       passage(t);blackout(.99*ease(t,23.8,26.65));
@@ -238,7 +240,6 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
   }
   function prepare(t){
     if(t>=windowFilm.start-2.4 && t<windowFilm.start+10.6)loadPlate("tunnel-wall");
-    if(t<threshold.start)loadPlate("carriage","carriage-fast");
     for(const clip of clips){
       if(t>=clip.start-2.4 && t<clip.start+clip.length){
         clip.preview();
@@ -266,7 +267,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
   new ResizeObserver(resize).observe(canvas);
   const preload=new IntersectionObserver(entries=>{
     if(entries.some(entry=>entry.isIntersecting)){
-      if(!visible)loadPlate("carriage","carriage-fast");
+      if(!visible)wide.preview();
       preload.disconnect();
     }
   },{rootMargin:"150% 0px"});
