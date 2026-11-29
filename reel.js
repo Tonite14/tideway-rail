@@ -9,12 +9,12 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
   const ctx = canvas.getContext("2d", {alpha:false});
   const width = 832, height = 466, duration = RAIL_FILM_SECONDS;
   const stops = RAIL_CHAPTER_ENDS;
-  const plates = {}, parts = {};
+  const plates = {};
   const requests=new Map();
   const impacts=[
-    {at:14.94, length:.38, side:-.004, lift:.009},
-    {at:16.02, length:.36, side:.006, lift:.012},
-    {at:18.69, length:.41, side:.012, lift:.009},
+    {at:14.43, length:.38, side:-.004, lift:.009},
+    {at:16.79, length:.36, side:.006, lift:.012},
+    {at:18.49, length:.41, side:.012, lift:.009},
     {at:46.26, length:.50, side:-.030, lift:.024}
   ];
   const saveData=navigator.connection?.saveData===true;
@@ -23,33 +23,15 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
   const unit = n => Math.max(0,Math.min(1,n));
   const ease = (n,a,b) => {const u=unit((n-a)/(b-a));return u*u*(3-2*u)};
 
-  function matte(name, source, box, outline) {
-    const [x,y,w,h]=box, tile=document.createElement("canvas");
-    tile.width=w;tile.height=h;
-    const pen=tile.getContext("2d");
-    pen.translate(-x,-y);pen.clip(new Path2D(outline),"evenodd");
-    pen.drawImage(plates[source],0,0,width,height);
-    parts[name]={tile,x,y};
-  }
-  function cutParts() {
-    matte("ring","gangway",[695,0,70,198],
-      "M727 -4 L748 -4 Q747 50 747 99 Q745 106 750 113 C773 135 762 180 744 192 Q711 210 702 170 Q694 139 710 115 Q718 105 723 103 Z M729 120 C715 129 714 165 725 178 C745 193 756 148 745 126 Q738 116 729 120Z");
-  }
-  function plate(name){ctx.drawImage(plates[name],0,0,width,height)}
-  function closeUp(zoom,x,y){
-    ctx.translate(x,y);ctx.scale(zoom,zoom);ctx.translate(-x,-y);
-  }
   function loadPlate(name,file=name){
     if(requests.has(name))return;
     const img=new Image();
     requests.set(name,img);
     img.onload=()=>{
       plates[name]=img;
-      if(name==="gangway")cutParts();
       request();
     };
     img.onerror=()=>{
-      if(name==="empty-aisle")onMediaFailure();
       for(const clip of clips)if(name===clip.previewName)clip.checkFailure();
       setTimeout(()=>{requests.delete(name);if(visible)prepare(time)},3500);
     };
@@ -116,38 +98,12 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
       }
     };
   }
-  const wide=makeClip("carriage-wide",0,4.15,8,4);
-  const threshold=makeClip("door-cinema",4.15,173/24);
-  const approach=makeClip("approach-cinema",11.35,195/24);
+  const wide=makeClip("carriage-figure",0,4.15);
+  const threshold=makeClip("door-figure",4.15,11.35-4.15);
+  const approach=makeClip("approach-figure",11.35,26.8-11.35);
   const windowFilm=makeClip("rain-window",26.8,521/24,8,16);
   const clips=[wide,threshold,approach,windowFilm];
 
-  // Each pivot is attached to the same receding rail. Impulses move from the
-  // far straps to the near ones and decay on the playback clock after contact.
-  const straps=[
-    [458,120,.13,14.0],[477,103,.19,15.4],[500,81,.26,16.4],
-    [532,55,.34,17.5],[576,20,.44,18.5],[641,-35,.58,19.35],
-    [733,-90,.82,20.15],[367,112,.15,14.8],[327,78,.27,16.8],[265,27,.43,18.0],[174,-49,.67,19.55]
-  ];
-  function hangingRing(x,y,scale,hit,t) {
-    const age=t-hit;
-    const rotation=age<=0?0:Math.sin(age*(5.2-scale))*.44*Math.exp(-age*.48);
-    ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.rotate(rotation);
-    ctx.drawImage(parts.ring.tile,-40,0);ctx.restore();
-  }
-  function passage(t){
-    const age=t-approach.start;
-    if(age<approach.length){
-      approach.paint(t);
-      blackout(.87*ease(age,approach.length-.33,approach.length));
-      return;
-    }
-
-    ctx.save();closeUp(1.025,416,230);plate("empty-aisle");
-    if(parts.ring)for(const [x,y,s,hit] of straps)hangingRing(x,y,s,hit,t);
-    ctx.restore();
-    blackout(.87*(1-ease(age,approach.length,approach.length+.54)));
-  }
   function blackout(amount){
     ctx.save();ctx.globalAlpha=unit(amount);ctx.fillStyle="#020506";
     ctx.fillRect(0,0,width,height);ctx.restore();
@@ -204,12 +160,11 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     if(!ctx)return false;
     const clip=t>=windowFilm.start?windowFilm:approach.active(t)?approach:threshold.active(t)?threshold:wide.active(t)?wide:null;
     if(clip && !clip.ready(t))return false;
-    if(t>=approach.start+approach.length && t<windowFilm.start && !plates["empty-aisle"])return false;
     const viewW=canvas.width,viewH=canvas.height;
     const ratio=Math.max(viewW/width,viewH/height);
-    // Portrait view keeps the landing heel and the gripping fingers in frame.
+    // Let a narrow crop follow the creature toward the right edge of the aisle.
     const atDoor=t>=threshold.start && t<approach.start;
-    const insertFocus=atDoor ? .14 : t>=14.10 && t<16.39 ? .14 : t>=16.39 && t<19.48 ? .08 : 0;
+    const insertFocus=atDoor ? .08 : .22*ease(t,16.3,18.5)*(1-ease(t,19.15,20.0));
     const framing=.50+insertFocus+.15*ease(t,26.6,27.15)+.055*ease(t,40.0,41.9)-.16*ease(t,43.5,45.1);
     positionCamera(t,ratio,viewW,viewH,framing);
     ctx.fillStyle="#080d0c";ctx.fillRect(0,0,width,height);
@@ -223,7 +178,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
       blackout(.17*(1-ease(t,threshold.start,4.36)));
     }
     if(t>=approach.start && t<26.8){
-      passage(t);blackout(.99*ease(t,23.8,26.65));
+      approach.paint(t);blackout(.99*ease(t,23.8,26.65));
     }
     if(t>=windowFilm.start){windowFilm.paint(t);tunnelOutside(t)}
     canvas.classList.add("has-frame");
@@ -245,9 +200,6 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
         clip.preview();
         clip.load();
       }
-    }
-    if(t>=approach.start+approach.length-2 && t<windowFilm.start){
-      loadPlate("empty-aisle");loadPlate("gangway");
     }
   }
   function tick(now){
