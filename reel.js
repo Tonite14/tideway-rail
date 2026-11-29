@@ -12,9 +12,9 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
   const plates = {};
   const requests=new Map();
   const impacts=[
-    {at:14.43, length:.38, side:-.004, lift:.009},
-    {at:16.79, length:.36, side:.006, lift:.012},
-    {at:18.49, length:.41, side:.012, lift:.009},
+    {at:13.94, length:.38, side:-.004, lift:.009},
+    {at:15.35, length:.36, side:.006, lift:.012},
+    {at:19.46, length:.41, side:.012, lift:.009},
     {at:46.26, length:.50, side:-.030, lift:.024}
   ];
   const saveData=navigator.connection?.saveData===true;
@@ -98,9 +98,9 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
       }
     };
   }
-  const wide=makeClip("carriage-figure",0,4.15);
-  const threshold=makeClip("door-figure",4.15,11.35-4.15);
-  const approach=makeClip("approach-figure",11.35,26.8-11.35);
+  const wide=makeClip("carriage-frames",0,4.15,8,4);
+  const threshold=makeClip("door-frames",4.15,11.35-4.15);
+  const approach=makeClip("approach-frames",11.35,26.8-11.35);
   const windowFilm=makeClip("rain-window",26.8,521/24,8,16);
   const clips=[wide,threshold,approach,windowFilm];
 
@@ -164,7 +164,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     const ratio=Math.max(viewW/width,viewH/height);
     // Let a narrow crop follow the creature toward the right edge of the aisle.
     const atDoor=t>=threshold.start && t<approach.start;
-    const insertFocus=atDoor ? .08 : .22*ease(t,16.3,18.5)*(1-ease(t,19.15,20.0));
+    const insertFocus=atDoor ? .18-.09*ease(t,7.8,9.8) : .22*ease(t,17.61,18.2)*(1-ease(t,20.9,21.7));
     const framing=.50+insertFocus+.15*ease(t,26.6,27.15)+.055*ease(t,40.0,41.9)-.16*ease(t,43.5,45.1);
     positionCamera(t,ratio,viewW,viewH,framing);
     ctx.fillStyle="#080d0c";ctx.fillRect(0,0,width,height);

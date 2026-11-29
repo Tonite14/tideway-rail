@@ -127,11 +127,10 @@ function progress(section){
 // forward crossing; returning to a tab or dragging the scrollbar never plays a backlog.
 const phoneCues=[[.54,"door",-.65,.28],[.62,"door",-.25,.38],[.81,"ring",-.65,.23],[.87,"ring",.10,.34]];
 const filmCues=[
-  [4.84,"metal",-.70,.12], [5.72,"door",-.68,.32], [8.45,"creak",-.62,.25],
-  [12.87,"water",-.42,.22], [13.23,"scuff",-.33,.27],
-  [14.43,"step",.21,.38], [14.61,"water",.24,.22], [15.85,"scuff",-.44,.24],
-  [16.79,"step",.28,.40], [17.20,"metal",.46,.26], [18.49,"scuff",.66,.51],
-  [19.04,"metal",.65,.33], [20.4,"metal",.59,.10],
+  [5.35,"cloth",-.65,.13], [6.27,"metal",-.70,.15], [7.45,"door",-.61,.28], [8.65,"creak",-.58,.24],
+  [12.57,"scuff",-.30,.16], [13.94,"step",-.41,.29], [14.1,"water",-.40,.21],
+  [15.35,"step",.25,.40], [15.53,"water",.25,.23], [16.48,"scuff",-.2,.26], [17.57,"cloth",.36,.34],
+  [18.53,"metal",.61,.29], [19.46,"scuff",.66,.51], [20.36,"metal",.65,.25], [21.7,"metal",.54,.11],
   [42.45,"cloth",.77,.20], [45.42,"cloth",.72,.27], [45.91,"fiber",.72,.18],
   [46.26,"step",.18,.31], [46.41,"scuff",.42,.32]
 ];
@@ -215,7 +214,7 @@ const seekReel=createRailReel(canvas,t=>{
   film.querySelector(".feed-top").setAttribute("aria-hidden",String(silent));
   if(feedLabel.textContent!==feeds[stage])feedLabel.textContent=feeds[stage];
   cars.forEach((car,i)=>car.classList.toggle("lit",i===stage));
-  const description=t<4.6?"远处门玻璃后有一道歪斜的身影":t<11.35?"过长的指节扣住门缝，连接门一点点被推开":t<13.1?"身影在门槛前折下肩颈，两条长臂垂到地面":t<17.1?"它用长臂撑住地板，拖着外折的膝盖逼近":t<19.48?"头颈抬起，躯干贴着镜头右侧掠过":t<26.8?"吊环还在摆动，前方的车厢渐渐暗下去":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
+  const description=t<4.6?"远处门玻璃后浮现一道身影":t<6.48?"一条前臂从门缝后的肩下伸出来":t<11.35?"它的手扣住门沿，连接门卡了一下才往左滑开":t<13.94?"身影在门槛前折下肩颈，用长臂撑住地面":t<15.35?"它伏在原地，手掌压在湿地板上":t<17.89?"它突然向前撑过来，倒影擦过湿地板":t<20.55?"长指扣住椅背，黑色躯干从右侧掠过":t<26.8?"吊环还在摆动，前方的车厢渐渐暗下去":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
   if(canvas.getAttribute("aria-label")!==description)canvas.setAttribute("aria-label",description);
   if(mixAudio() && filmVisible)playCrossing(filmCues,previousFilm,t,.42);
   previousFilm=t;
