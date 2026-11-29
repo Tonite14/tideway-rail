@@ -9,11 +9,9 @@ const phoneStops = [0, .31, .60, .92];
 const firstRing = .24;
 const phoneCuts = [firstRing, .46, .76];
 const cars = [...film.querySelectorAll(".consist span")];
-const feedLabel = document.querySelector("#feed-label");
 const screen = film.querySelector(".screen");
 const canvas = document.querySelector("#reel");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const feeds = ["车内监视器　/　04 号车厢", "车内监视器　/　03 号车厢", "车内监视器　/　02 号车厢"];
 const stops = [
   {name:"汐崎站", en:"SHIOSAKI", image:"station-spread", text:"从木造候车室穿过去就是一号站台。提前十分钟到站，可以在檐下坐一会儿，看列车从松林后面拐进来。", time:"始发站　·　行程起点"},
   {name:"白岬灯塔", en:"SHIRAMISAKI", image:"cape", text:"下车后沿海崖步道走八分钟，就能到达灯塔脚下。留在车上的旅客，请从左侧车窗欣赏白岬全景。", time:"中途站　·　出发后 18 分钟"},
@@ -205,7 +203,6 @@ const seekReel=createRailReel(canvas,t=>{
   const ticketLocked=t<RAIL_FILM_SECONDS && !finaleUnavailable;
   if(ticketFooter.hidden!==ticketLocked)ticketFooter.hidden=ticketLocked;
   if(justFinished)filmScroll.finish();
-  const stage=t<4.6?0:t<11.8?1:2;
   const silent=t>=24;
   screen.classList.toggle("silent",silent);
   screen.classList.toggle("ended",t>=47.48);
@@ -213,9 +210,8 @@ const seekReel=createRailReel(canvas,t=>{
   screen.style.setProperty("--instruments",overlay);
   film.querySelector(".film-base").setAttribute("aria-hidden",String(silent));
   film.querySelector(".feed-top").setAttribute("aria-hidden",String(silent));
-  if(feedLabel.textContent!==feeds[stage])feedLabel.textContent=feeds[stage];
-  cars.forEach((car,i)=>car.classList.toggle("lit",i===stage));
-  const description=t<4.15?"一道身影在远门的玻璃后时隐时现":t<11.35?"连接门滑开，灯光掠过一道站在门缝后的人影":t<14.8?"灯下的空过道，远门前拖着一道细长的影子":t<18?"灯光回亮，影子已经落到隔得更近的一排湿座椅上":t<23.8?"巨大的头肩轮廓从座椅上掠过，压到镜头前":t<26.8?"近处的光线被挡住，车厢沉入黑暗":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
+  cars.forEach((car,i)=>car.classList.toggle("lit",i===3));
+  const description=t<3?"湿座椅之间，过道尽头的连接门敞开着":t<7?"门框右侧探出半张脸":t<14.8?"它偏着头靠近，长手指扶住右侧座椅":t<20?"它俯身越过前排扶手，脸朝镜头转来":t<23.8?"灯下，一只深陷的眼睛近得能看清眼皮的褶皱":t<26.8?"它的肩膀擦过镜头，挡住了光":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
   if(canvas.getAttribute("aria-label")!==description)canvas.setAttribute("aria-label",description);
   if(mixAudio() && filmVisible)playCrossing(filmCues,previousFilm,t,.42);
   previousFilm=t;

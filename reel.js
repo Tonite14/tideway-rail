@@ -98,11 +98,9 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
       }
     };
   }
-  const wide=makeClip("carriage-shadow",0,4.15,8,4);
-  const threshold=makeClip("door-shadow",4.15,11.35-4.15);
-  const approach=makeClip("approach-shadow",11.35,26.8-11.35);
+  const aisle=makeClip("aisle-witness",0,26.8);
   const windowFilm=makeClip("rain-window",26.8,521/24,8,16);
-  const clips=[wide,threshold,approach,windowFilm];
+  const clips=[aisle,windowFilm];
 
   function blackout(amount){
     ctx.save();ctx.globalAlpha=unit(amount);ctx.fillStyle="#020506";
@@ -158,7 +156,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
   }
   function draw(t){
     if(!ctx)return false;
-    const clip=t>=windowFilm.start?windowFilm:approach.active(t)?approach:threshold.active(t)?threshold:wide.active(t)?wide:null;
+    const clip=t>=windowFilm.start?windowFilm:aisle;
     if(clip && !clip.ready(t))return false;
     const viewW=canvas.width,viewH=canvas.height;
     const ratio=Math.max(viewW/width,viewH/height);
@@ -166,17 +164,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     positionCamera(t,ratio,viewW,viewH,framing);
     ctx.fillStyle="#080d0c";ctx.fillRect(0,0,width,height);
     for(const clip of clips)if(!clip.active(t))clip.pause();
-    if(t<threshold.start){
-      wide.paint(t);
-      blackout(.17*ease(t,4.01,threshold.start));
-    }
-    if(t>=threshold.start && t<approach.start){
-      threshold.paint(t);
-      blackout(.17*(1-ease(t,threshold.start,4.36)));
-    }
-    if(t>=approach.start && t<26.8){
-      approach.paint(t);blackout(.99*ease(t,23.8,26.65));
-    }
+    if(t<windowFilm.start){aisle.paint(t);blackout(.99*ease(t,24.1,26.65))}
     if(t>=windowFilm.start){windowFilm.paint(t);tunnelOutside(t)}
     canvas.classList.add("has-frame");
     return true;
@@ -216,7 +204,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
   new ResizeObserver(resize).observe(canvas);
   const preload=new IntersectionObserver(entries=>{
     if(entries.some(entry=>entry.isIntersecting)){
-      if(!visible)wide.preview();
+      if(!visible)aisle.preview();
       preload.disconnect();
     }
   },{rootMargin:"150% 0px"});
