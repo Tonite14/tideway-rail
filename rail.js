@@ -127,10 +127,10 @@ function progress(section){
 // forward crossing; returning to a tab or dragging the scrollbar never plays a backlog.
 const phoneCues=[[.54,"door",-.65,.28],[.62,"door",-.25,.38],[.81,"ring",-.65,.23],[.87,"ring",.10,.34]];
 const filmCues=[
-  [5.35,"cloth",-.65,.13], [6.27,"metal",-.70,.15], [7.45,"door",-.61,.28], [8.65,"creak",-.58,.24],
-  [12.57,"scuff",-.30,.16], [13.94,"step",-.41,.29], [14.1,"water",-.40,.21],
-  [15.35,"step",.25,.40], [15.53,"water",.25,.23], [16.48,"scuff",-.2,.26], [17.57,"cloth",.36,.34],
-  [18.53,"metal",.61,.29], [19.46,"scuff",.66,.51], [20.36,"metal",.65,.25], [21.7,"metal",.54,.11],
+  [6.30,"metal",-.65,.12], [7.53,"door",-.60,.23], [10.21,"creak",-.48,.16],
+  [14.81,"step",-.28,.18], [15.04,"water",-.21,.14],
+  [18.04,"metal",.25,.19], [18.32,"scuff",.19,.18],
+  [21.01,"cloth",.52,.20], [22.63,"creak",.58,.13],
   [42.45,"cloth",.77,.20], [45.42,"cloth",.72,.27], [45.91,"fiber",.72,.18],
   [46.26,"step",.18,.31], [46.41,"scuff",.42,.32]
 ];
@@ -181,7 +181,8 @@ function mixAudio(){
   if(!sound)return false;
   const audible=sound.enabled && !document.hidden && storyVisible && !(filmVisible && filmTime>=47.48);
   const listening=phoneApproach*(1-ramp(phoneProgress,.12,.42));
-  const amount=filmVisible ? .69-.24*ramp(filmTime,24,33) : .64-.12*phoneProgress-.24*listening;
+  const darkHandoff=ramp(filmTime,21.4,25.7)*(1-ramp(filmTime,27.7,31.5));
+  const amount=filmVisible ? .69-.24*ramp(filmTime,24,33)-.25*darkHandoff : .64-.12*phoneProgress-.24*listening;
   function target(param,value,seconds){
     if(sound.mix.get(param)===value)return;
     sound.mix.set(param,value);
@@ -190,7 +191,7 @@ function mixAudio(){
   target(sound.master.gain,audible?amount:0,audible ? .12 : .012);
   target(sound.effects.gain,audible?1:0,.012);
   target(sound.rainGain.gain,filmVisible ? .27*ramp(filmTime,26.8,29) : .17*phoneApproach,.25);
-  target(sound.filter.frequency,filmVisible?1650-520*ramp(filmTime,24,30):1500-600*listening,.18);
+  target(sound.filter.frequency,filmVisible?1650-520*ramp(filmTime,24,30)-590*darkHandoff:1500-600*listening,.18);
   target(sound.hum.frequency,filmVisible?98:108,.20);
   return audible;
 }
@@ -214,7 +215,7 @@ const seekReel=createRailReel(canvas,t=>{
   film.querySelector(".feed-top").setAttribute("aria-hidden",String(silent));
   if(feedLabel.textContent!==feeds[stage])feedLabel.textContent=feeds[stage];
   cars.forEach((car,i)=>car.classList.toggle("lit",i===stage));
-  const description=t<4.6?"远处门玻璃后浮现一道身影":t<6.48?"一条前臂从门缝后的肩下伸出来":t<11.35?"它的手扣住门沿，连接门卡了一下才往左滑开":t<13.94?"身影在门槛前折下肩颈，用长臂撑住地面":t<15.35?"它伏在原地，手掌压在湿地板上":t<17.89?"它突然向前撑过来，倒影擦过湿地板":t<20.55?"长指扣住椅背，黑色躯干从右侧掠过":t<26.8?"吊环还在摆动，前方的车厢渐渐暗下去":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
+  const description=t<4.15?"一道身影在远门的玻璃后时隐时现":t<11.35?"连接门滑开，灯光掠过一道站在门缝后的人影":t<14.8?"灯下的空过道，远门前拖着一道细长的影子":t<18?"灯光回亮，影子已经落到隔得更近的一排湿座椅上":t<23.8?"巨大的头肩轮廓从座椅上掠过，压到镜头前":t<26.8?"近处的光线被挡住，车厢沉入黑暗":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
   if(canvas.getAttribute("aria-label")!==description)canvas.setAttribute("aria-label",description);
   if(mixAudio() && filmVisible)playCrossing(filmCues,previousFilm,t,.42);
   previousFilm=t;
