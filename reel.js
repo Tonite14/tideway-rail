@@ -12,8 +12,8 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
   const plates = {};
   const requests=new Map();
   const impacts=[
-    {at:14.81, length:.34, side:-.004, lift:.008},
-    {at:18.04, length:.37, side:.006, lift:.008},
+    {at:16.95, length:.34, side:-.004, lift:.008},
+    {at:17.37, length:.37, side:.006, lift:.008},
     {at:21.01, length:.31, side:.008, lift:.008},
     {at:46.26, length:.50, side:-.030, lift:.024}
   ];
@@ -98,14 +98,10 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
       }
     };
   }
-  const aisle=makeClip("aisle-witness",0,26.8);
+  const aisle=makeClip("aisle-grip",0,26.8);
   const windowFilm=makeClip("rain-window",26.8,521/24,8,16);
   const clips=[aisle,windowFilm];
 
-  function blackout(amount){
-    ctx.save();ctx.globalAlpha=unit(amount);ctx.fillStyle="#020506";
-    ctx.fillRect(0,0,width,height);ctx.restore();
-  }
   // A passing wall is transmitted through the pane. Its perspective converges
   // toward the far window jamb; the reflected aisle and sill stay in the carriage.
   let tunnelLayer;
@@ -160,11 +156,11 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     if(clip && !clip.ready(t))return false;
     const viewW=canvas.width,viewH=canvas.height;
     const ratio=Math.max(viewW/width,viewH/height);
-    const framing=.50+.15*ease(t,26.6,27.15)+.055*ease(t,40.0,41.9)-.16*ease(t,43.5,45.1);
+    const framing=.50+.41*ease(t,7.2,11.3)-.26*ease(t,20.2,24.42)+.055*ease(t,40.0,41.9)-.16*ease(t,43.5,45.1);
     positionCamera(t,ratio,viewW,viewH,framing);
     ctx.fillStyle="#080d0c";ctx.fillRect(0,0,width,height);
     for(const clip of clips)if(!clip.active(t))clip.pause();
-    if(t<windowFilm.start){aisle.paint(t);blackout(.99*ease(t,24.1,26.65))}
+    if(t<windowFilm.start){aisle.paint(t)}
     if(t>=windowFilm.start){windowFilm.paint(t);tunnelOutside(t)}
     canvas.classList.add("has-frame");
     return true;

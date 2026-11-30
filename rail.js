@@ -126,8 +126,8 @@ function progress(section){
 const phoneCues=[[.54,"door",-.65,.28],[.62,"door",-.25,.38],[.81,"ring",-.65,.23],[.87,"ring",.10,.34]];
 const filmCues=[
   [6.30,"metal",-.65,.12], [7.53,"door",-.60,.23], [10.21,"creak",-.48,.16],
-  [14.81,"step",-.28,.18], [15.04,"water",-.21,.14],
-  [18.04,"metal",.25,.19], [18.32,"scuff",.19,.18],
+  [13.92,"metal",.38,.13], [14.44,"creak",.38,.12],
+  [16.95,"step",.19,.19], [17.37,"scuff",.12,.18],
   [21.01,"cloth",.52,.20], [22.63,"creak",.58,.13],
   [42.45,"cloth",.77,.20], [45.42,"cloth",.72,.27], [45.91,"fiber",.72,.18],
   [46.26,"step",.18,.31], [46.41,"scuff",.42,.32]
@@ -203,7 +203,7 @@ const seekReel=createRailReel(canvas,t=>{
   const ticketLocked=t<RAIL_FILM_SECONDS && !finaleUnavailable;
   if(ticketFooter.hidden!==ticketLocked)ticketFooter.hidden=ticketLocked;
   if(justFinished)filmScroll.finish();
-  const silent=t>=24;
+  const silent=t>=24.46;
   screen.classList.toggle("silent",silent);
   screen.classList.toggle("ended",t>=47.48);
   const overlay=1-ramp(t,22.8,24);
@@ -211,7 +211,7 @@ const seekReel=createRailReel(canvas,t=>{
   film.querySelector(".film-base").setAttribute("aria-hidden",String(silent));
   film.querySelector(".feed-top").setAttribute("aria-hidden",String(silent));
   cars.forEach((car,i)=>car.classList.toggle("lit",i===3));
-  const description=t<3?"湿座椅之间，过道尽头的连接门敞开着":t<7?"门框右侧探出半张脸":t<14.8?"它偏着头靠近，长手指扶住右侧座椅":t<20?"它俯身越过前排扶手，脸朝镜头转来":t<23.8?"灯下，一只深陷的眼睛近得能看清眼皮的褶皱":t<26.8?"它的肩膀擦过镜头，挡住了光":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
+  const description=t<3?"湿座椅之间，过道尽头的连接门敞开着":t<7?"门框右侧探出半张脸":t<13.92?"它偏着头伸出手，指尖碰到右侧扶手":t<16.7?"指节逐个扣紧扶手，肩膀悬住":t<20?"手掌仍钉在扶手上，肘弯折起，身体猛地摆进过道":t<23.8?"灯下，一只深陷的眼睛近得能看清眼皮的褶皱":t<26.8?"它的肩膀擦过镜头，挡住了光":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
   if(canvas.getAttribute("aria-label")!==description)canvas.setAttribute("aria-label",description);
   if(mixAudio() && filmVisible)playCrossing(filmCues,previousFilm,t,.42);
   previousFilm=t;
