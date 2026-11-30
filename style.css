@@ -224,3 +224,9 @@ dialog{color:var(--ink);border:1px solid #698272;border-radius:6px;background:va
   .arrival-note { font-size:14px }
 }
 @media(prefers-reduced-motion:reduce){.harbor-window,.receiver-view img { transform:none }}
+
+.harbor-sequence .intercom { height:200svh }
+.film { background:transparent }
+.film .screen { background:#090e0d;opacity:var(--entry-opacity,1);transform:translateY(var(--entry-shift,0px)) }
+.film .takes { background-image:url("assets/intercom.webp") }
+.screen.ended .takes { background-image:none }

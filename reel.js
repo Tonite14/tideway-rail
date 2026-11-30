@@ -1,6 +1,6 @@
 /* Compose the filmed inserts and carriage plates in a shared 832 × 466 frame. */
 const RAIL_FILM_SECONDS = 48.5;
-const RAIL_CHAPTER_ENDS = [4.6, 11.8, 25, RAIL_FILM_SECONDS];
+const RAIL_CHAPTER_ENDS = [8.55, 11.8, 25, RAIL_FILM_SECONDS];
 const WINDOW_REVEAL_SECONDS = 38.4;
 function filmRateAt(seconds) {
   return seconds < WINDOW_REVEAL_SECONDS ? 1.5 : 1.8;
@@ -98,7 +98,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
       }
     };
   }
-  const aisle=makeClip("aisle-grip",0,26.8);
+  const aisle=makeClip("receiver-aisle",0,26.8);
   const windowFilm=makeClip("rain-window",26.8,521/24,8,16);
   const clips=[aisle,windowFilm];
 
@@ -156,7 +156,7 @@ function createRailReel(canvas, onFrame, onMediaFailure) {
     if(clip && !clip.ready(t))return false;
     const viewW=canvas.width,viewH=canvas.height;
     const ratio=Math.max(viewW/width,viewH/height);
-    const framing=.50+.41*ease(t,7.2,11.3)-.26*ease(t,20.2,24.42)+.055*ease(t,40.0,41.9)-.16*ease(t,43.5,45.1);
+    const framing=.50+.16*(1-ease(t,1.35,3.25))-.27*ease(t,2.45,3.65)*(1-ease(t,4.35,6.75))+.41*ease(t,7.2,11.3)-.26*ease(t,20.2,24.42)+.055*ease(t,40.0,41.9)-.16*ease(t,43.5,45.1);
     positionCamera(t,ratio,viewW,viewH,framing);
     ctx.fillStyle="#080d0c";ctx.fillRect(0,0,width,height);
     for(const clip of clips)if(!clip.active(t))clip.pause();

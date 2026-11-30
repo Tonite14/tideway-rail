@@ -5,10 +5,9 @@ const audioButton = document.querySelector("#audio");
 const filmAudio = document.querySelector("#film-audio");
 const phone = document.querySelector("#intercom");
 const phoneBeats = [...phone.querySelectorAll(".beat")];
-const phoneStops = [0, .31, .60, .92];
+const phoneStops = [0, .52];
 const firstRing = .24;
-const phoneCuts = [firstRing, .46, .76];
-const cars = [...film.querySelectorAll(".consist span")];
+const phoneCuts = [firstRing];
 const screen = film.querySelector(".screen");
 const canvas = document.querySelector("#reel");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -123,9 +122,8 @@ function progress(section){
 }
 // Position runs from 0 to 1 within each reel. Trigger sounds only on an actual
 // forward crossing; returning to a tab or dragging the scrollbar never plays a backlog.
-const phoneCues=[[.54,"door",-.65,.28],[.62,"door",-.25,.38],[.81,"ring",-.65,.23],[.87,"ring",.10,.34]];
 const filmCues=[
-  [6.30,"metal",-.65,.12], [7.53,"door",-.60,.23], [10.21,"creak",-.48,.16],
+  [2.63,"metal",.68,.075], [3.22,"metal",-.62,.19], [10.21,"creak",-.48,.16],
   [13.92,"metal",.38,.13], [14.44,"creak",.38,.12],
   [16.95,"step",.19,.19], [17.37,"scuff",.12,.18],
   [21.01,"cloth",.52,.20], [22.63,"creak",.58,.13],
@@ -188,7 +186,7 @@ function mixAudio(){
   }
   target(sound.master.gain,audible?amount:0,audible ? .12 : .012);
   target(sound.effects.gain,audible?1:0,.012);
-  target(sound.rainGain.gain,filmVisible ? .27*ramp(filmTime,26.8,29) : .17*phoneApproach,.25);
+  target(sound.rainGain.gain,filmVisible ? .17*(1-ramp(filmTime,4,8))+.27*ramp(filmTime,26.8,29) : .17*phoneApproach,.25);
   target(sound.filter.frequency,filmVisible?1650-520*ramp(filmTime,24,30)-590*darkHandoff:1500-600*listening,.18);
   target(sound.hum.frequency,filmVisible?98:108,.20);
   return audible;
@@ -206,12 +204,7 @@ const seekReel=createRailReel(canvas,t=>{
   const silent=t>=24.46;
   screen.classList.toggle("silent",silent);
   screen.classList.toggle("ended",t>=47.48);
-  const overlay=1-ramp(t,22.8,24);
-  screen.style.setProperty("--instruments",overlay);
-  film.querySelector(".film-base").setAttribute("aria-hidden",String(silent));
-  film.querySelector(".feed-top").setAttribute("aria-hidden",String(silent));
-  cars.forEach((car,i)=>car.classList.toggle("lit",i===3));
-  const description=t<3?"湿座椅之间，过道尽头的连接门敞开着":t<7?"门框右侧探出半张脸":t<13.92?"它偏着头伸出手，指尖碰到右侧扶手":t<16.7?"指节逐个扣紧扶手，肩膀悬住":t<20?"手掌仍钉在扶手上，肘弯折起，身体猛地摆进过道":t<23.8?"灯下，一只深陷的眼睛近得能看清眼皮的褶皱":t<26.8?"它的肩膀擦过镜头，挡住了光":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
+  const description=t<1.2?"你伸手握住听筒":t<3.22?"听筒离开挂钩，里面传来轻响":t<5.94?"窗玻璃里，一枚吊环轻轻摆动。你循声回头":t<9.4?"车厢过道静了下来，远门敞着":t<13.92?"它偏着头伸出手，指尖碰到右侧扶手":t<16.7?"指节逐个扣紧扶手，肩膀悬住":t<20?"手掌仍钉在扶手上，肘弯折起，身体猛地摆进过道":t<23.8?"灯下，一只深陷的眼睛近得能看清眼皮的褶皱":t<26.8?"它的肩膀擦过镜头，挡住了光":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
   if(canvas.getAttribute("aria-label")!==description)canvas.setAttribute("aria-label",description);
   if(mixAudio() && filmVisible)playCrossing(filmCues,previousFilm,t,.42);
   previousFilm=t;
@@ -241,7 +234,7 @@ function updateScene(){
     const arrival=phoneCuts[i-1],departure=phoneCuts[i];
     const fadeIn=arrival===undefined?1:ramp(ph,arrival-.047,arrival+.047);
     const fadeOut=departure===undefined?1:1-ramp(ph,departure-.047,departure+.047);
-    const opacity=fadeIn*fadeOut;
+    const opacity=fadeIn*fadeOut*(1-ramp(ph,.76,1));
     el.style.opacity=opacity;
     el.setAttribute("aria-hidden",String(opacity<.5));
   });
@@ -250,16 +243,19 @@ function updateScene(){
     filmTime=0;
     if(!finaleUnavailable)ticketFooter.hidden=true;
   }
-  filmVisible=rect.top<innerHeight && rect.bottom>0;
+  const entry=clamp(1-rect.top/innerHeight);
+  screen.style.pointerEvents=entry>.93?"":"none";
+  screen.style.setProperty("--entry-opacity",ramp(entry,.02,.96));
+  screen.style.setProperty("--entry-shift",(-Math.max(0,Math.min(rect.top,innerHeight)))+"px");
+  filmVisible=entry>.93 && rect.bottom>0;
   storyVisible=document.querySelector("#guide").getBoundingClientRect().top<innerHeight && rect.bottom>0;
   phoneProgress=ph;
   seekReel(filmScroll.progressForPlayback(p),filmVisible,reduceMotion.matches,filmScroll.consumeChapterLink());
   if(mixAudio() && !filmVisible){
-    if(previousPhone!==null && previousPhone<firstRing && ph>=firstRing && ph<.45){
+    if(previousPhone!==null && previousPhone<firstRing && ph>=firstRing && ph<.65){
       foley("ring",-.7,.19);
       foley("ring",-.7,.22,.31);
     }
-    playCrossing(phoneCues,previousPhone,ph);
   }
   previousPhone=ph;
 }
@@ -298,7 +294,7 @@ bindSceneTap(document.querySelector(".return-view"),"继续前往白岬道口",(
 bindSceneTap(crossing,"继续前往港边站台",()=>showScene(quay));
 bindSceneTap(quay,"继续前往到站显示",()=>showScene(delayBoard));
 bindSceneTap(delayBoard,"往车窗边看",()=>showScene(phone));
-bindSceneTap(phone.firstElementChild,"继续通话",()=>{
+bindSceneTap(phone.firstElementChild,"接听车内电话",()=>{
   const next=phoneStops.slice(1).find(mark=>progress(phone)<mark-.03);
   if(next===undefined){showScene(film);return}
   const rect=phone.getBoundingClientRect();
