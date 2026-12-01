@@ -77,9 +77,10 @@ function makeAmbience(){
     const ring=Math.sin(2*Math.PI*238*sinceJoint)+.45*Math.sin(2*Math.PI*713*sinceJoint);
     rail[i]=last*.72+white*.035+impact*(.28*ring+.17*white);
   }
+  const train=ctx.createGain();train.connect(master);
   const wheels=ctx.createBufferSource();wheels.buffer=track;wheels.loop=true;
-  const filter=ctx.createBiquadFilter();filter.type="lowpass";filter.frequency.value=1400;wheels.connect(filter);filter.connect(master);wheels.start();
-  const hum=ctx.createOscillator(),level=ctx.createGain();hum.type="triangle";hum.frequency.value=108;level.gain.value=.12;hum.connect(level);level.connect(master);hum.start();
+  const filter=ctx.createBiquadFilter();filter.type="lowpass";filter.frequency.value=1400;wheels.connect(filter);filter.connect(train);wheels.start();
+  const hum=ctx.createOscillator(),level=ctx.createGain();hum.type="triangle";hum.frequency.value=108;level.gain.value=.12;hum.connect(level);level.connect(train);hum.start();
   const rain=ctx.createBufferSource(),rainFilter=ctx.createBiquadFilter(),rainGain=ctx.createGain();
   rain.buffer=noise;rain.loop=true;rainFilter.type="bandpass";rainFilter.frequency.value=2100;rainFilter.Q.value=.7;
   rainGain.gain.value=0;rain.connect(rainFilter);rainFilter.connect(rainGain);rainGain.connect(master);rain.start();
@@ -89,7 +90,7 @@ function makeAmbience(){
   const reflection=ctx.createDelay(.1),wall=ctx.createBiquadFilter(),returnLevel=ctx.createGain();
   reflection.delayTime.value=.054;wall.type="lowpass";wall.frequency.value=1450;returnLevel.gain.value=.27;
   reflection.connect(wall);wall.connect(returnLevel);returnLevel.connect(effects);
-  return {ctx,master,filter,hum,effects,reflection,noise,rainGain,enabled:false,mix:new Map()};
+  return {ctx,master,train,filter,hum,effects,reflection,noise,rainGain,enabled:false,mix:new Map()};
 }
 function setSound(on){
   sound.enabled=on;
@@ -123,16 +124,56 @@ function progress(section){
 // Position runs from 0 to 1 within each reel. Trigger sounds only on an actual
 // forward crossing; returning to a tab or dragging the scrollbar never plays a backlog.
 const filmCues=[
-  [2.63,"metal",.68,.075], [3.22,"metal",-.62,.19], [10.21,"creak",-.48,.16],
+  [2.63,"receiverTap",.68,.13], [3.22,"aisleTap",-.62,.19], [10.38,"creak",.42,.16],
   [13.92,"metal",.38,.13], [14.44,"creak",.38,.12],
   [16.95,"step",.19,.19], [17.37,"scuff",.12,.18],
-  [21.01,"cloth",.52,.20], [22.63,"creak",.58,.13],
+  [23.12,"shoulderPass",.58,.26],
   [42.45,"cloth",.77,.20], [45.42,"cloth",.72,.27], [45.91,"fiber",.72,.18],
   [46.26,"step",.18,.31], [46.41,"scuff",.42,.32]
 ];
+// Use the same two inharmonic resonances for both taps. The handset cuts off
+// the upper partial and the decay; only the strike in the aisle reaches the wall.
+function tapHandstrap(inReceiver,pan,level,t){
+  const {ctx,effects,reflection}=sound;
+  const ear=ctx.createStereoPanner?.()||ctx.createGain();
+  if(ear.pan)ear.pan.value=pan;
+  ear.connect(effects);
+  if(!inReceiver)ear.connect(reflection);
+  const modes=[[1170, 1, inReceiver ? .135 : .49], [2870, inReceiver ? .028 : .27, inReceiver ? .07 : .26]];
+  for(const [pitch,weight,decay] of modes){
+    const tone=ctx.createOscillator(),envelope=ctx.createGain();
+    tone.frequency.value=pitch;
+    envelope.gain.setValueAtTime(.0001,t);
+    envelope.gain.exponentialRampToValueAtTime(level*weight,t+.005);
+    envelope.gain.exponentialRampToValueAtTime(.0001,t+decay);
+    tone.connect(envelope);envelope.connect(ear);
+    tone.onended=()=>{tone.disconnect();envelope.disconnect()};
+    tone.start(t);tone.stop(t+decay+.01);
+  }
+}
+function shoulderPass(pan,level,t){
+  const {ctx,noise,effects}=sound;
+  const brush=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),position=ctx.createPanner();
+  // Positive Z is behind the listener. The high frequencies recede on mono speakers too.
+  const end=t+.82;
+  position.panningModel="HRTF";position.distanceModel="inverse";position.refDistance=.6;
+  if(position.positionZ){
+    position.positionX.setValueAtTime(pan,t);position.positionX.linearRampToValueAtTime(.18,end);
+    position.positionZ.setValueAtTime(-.24,t);position.positionZ.linearRampToValueAtTime(1.4,end);
+  }else{position.setPosition(pan,0,.4)}
+  filter.type="bandpass";filter.Q.value=.78;
+  filter.frequency.setValueAtTime(1900,t);filter.frequency.exponentialRampToValueAtTime(420,end);
+  gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(level,t+.12);
+  gain.gain.exponentialRampToValueAtTime(.0001,end);
+  brush.buffer=noise;brush.connect(filter);filter.connect(gain);gain.connect(position);position.connect(effects);
+  brush.onended=()=>{brush.disconnect();filter.disconnect();gain.disconnect();position.disconnect()};
+  brush.start(t,.27);brush.stop(end+.01);
+}
 function foley(kind,pan,level,delay=0){
   const {ctx,effects,noise}=sound;
   const t=ctx.currentTime+delay;
+  if(kind==="receiverTap"||kind==="aisleTap")return tapHandstrap(kind==="receiverTap",pan,level,t);
+  if(kind==="shoulderPass")return shoulderPass(pan,level,t);
   const tonal=kind==="ring"||kind==="metal"||kind==="step";
   const src=tonal?ctx.createOscillator():ctx.createBufferSource();
   const filter=ctx.createBiquadFilter(),gain=ctx.createGain(),ear=ctx.createStereoPanner?.()||ctx.createGain();
@@ -186,7 +227,8 @@ function mixAudio(){
   }
   target(sound.master.gain,audible?amount:0,audible ? .12 : .012);
   target(sound.effects.gain,audible?1:0,.012);
-  target(sound.rainGain.gain,filmVisible ? .17*(1-ramp(filmTime,4,8))+.27*ramp(filmTime,26.8,29) : .17*phoneApproach,.25);
+  target(sound.train.gain,filmVisible?1-ramp(filmTime,23.3,25.2)*(1-ramp(filmTime,36.4,38.4)):1,.16);
+  target(sound.rainGain.gain,filmVisible ? .17*(1-ramp(filmTime,4,8))+.27*ramp(filmTime,23.7,25.4) : .17*phoneApproach,.25);
   target(sound.filter.frequency,filmVisible?1650-520*ramp(filmTime,24,30)-590*darkHandoff:1500-600*listening,.18);
   target(sound.hum.frequency,filmVisible?98:108,.20);
   return audible;
@@ -204,7 +246,7 @@ const seekReel=createRailReel(canvas,t=>{
   const silent=t>=24.46;
   screen.classList.toggle("silent",silent);
   screen.classList.toggle("ended",t>=47.48);
-  const description=t<1.2?"你伸手握住听筒":t<3.22?"听筒离开挂钩，里面传来轻响":t<5.94?"窗玻璃里，一枚吊环轻轻摆动。你循声回头":t<9.4?"车厢过道静了下来，远门敞着":t<13.92?"它偏着头伸出手，指尖碰到右侧扶手":t<16.7?"指节逐个扣紧扶手，肩膀悬住":t<20?"手掌仍钉在扶手上，肘弯折起，身体猛地摆进过道":t<23.8?"灯下，一只深陷的眼睛近得能看清眼皮的褶皱":t<26.8?"它的肩膀擦过镜头，挡住了光":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
+  const description=t<1.2?"你伸手握住听筒":t<3.22?"听筒离开挂钩，里面传来轻响":t<5.94?"窗玻璃里，一枚吊环轻轻摆动。你循声回头":t<8.45?"车厢过道静了下来，远门敞着":t<9.78?"半张脸探出远门，它沿过道右侧俯身靠近":t<10.65?"它沉到座椅边缘下面，肩膀也看不见了":t<11.56?"指尖先从椅沿绕出来，脸还藏在下面":t<12.53?"一只眼睛从指节后面抬起，肩膀随后升高":t<13.92?"它偏着头伸出手，指尖碰到右侧扶手":t<16.7?"指节逐个扣紧扶手，肩膀悬住":t<20?"手掌仍钉在扶手上，肘弯折起，身体猛地摆进过道":t<23.8?"灯下，一只深陷的眼睛近得能看清眼皮的褶皱":t<26.8?"它的肩膀擦过镜头，挡住了光":t<38.4?"从靠窗座位望去，几颗雨滴汇合，沿窗里空过道的倒影滑下":t<42.1?"车厢短暂回亮，玻璃里远处的吊环下多出一道轮廓":t<43.05?"倒悬的脸从窗框边缘探近，眼睛转向你":t<45.28?"视线沿窗面往下，倒影从上方滑出，肩头渐渐进入视野":t<46.23?"手指扣拢，肩上的粗布被攥成深褶":t<47.48?"身体被拖离窗边，整扇车窗退到过道远处，停住":"黑场";
   if(canvas.getAttribute("aria-label")!==description)canvas.setAttribute("aria-label",description);
   if(mixAudio() && filmVisible)playCrossing(filmCues,previousFilm,t,.42);
   previousFilm=t;
